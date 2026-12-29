@@ -5,7 +5,14 @@ import PeggyCore
 final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
     @Published var left = ""
     @Published var right = ""
-    @Published var trim = false
+    @Published var trim = false { didSet { refresh() } }
+    @Published var json = false { didSet { refresh() } }
+    @Published var ignoreCase = false { didSet { refresh() } }
+    @Published var onlyChanges = false
+
+    private func refresh() {
+        if busy || result != nil { compare() }
+    }
     @Published var result: TextDiff?
     @Published var message = "" {
         didSet {
@@ -34,8 +41,10 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
             win.isRestorable = false
             win.hidesOnDeactivate = false
             win.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
-            win.contentMinSize = NSSize(width: 700, height: 340)
-            win.contentView = NSHostingView(rootView: DiffView(model: self))
+            let host = NSHostingView(rootView: DiffView(model: self))
+            host.sizingOptions = []
+            win.contentView = host
+            win.contentMinSize = NSSize(width: 740, height: 340)
             win.prepareTool(.diff)
             win.delegate = self
             panel = win
@@ -65,14 +74,16 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
     func compare() {
         edit()
         busy = true
-        let a = left, b = right, trim = trim
+        let a = left, b = right, trim = trim, json = json, ignoreCase = ignoreCase
         job = Task { [weak self] in
-            let work = Task.detached(priority: .userInitiated) { try TextDiff(a,b,trim: trim) }
+            let work = Task.detached(priority: .userInitiated) { try TextDiff(a, b, trim: trim, ignoreCase: ignoreCase, json: json) }
             let output = await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
             guard let self, !Task.isCancelled else { return }
             self.busy = false
             switch output {
             case .success(let diff): self.result = diff
+            case .failure(TextDiff.Failure.invalidJSON(let original)):
+                self.message = (original ? "原文" : "新版") + "不是有效的 JSON，请检查后重试"
             case .failure: self.message = "文本或差异范围过大，请分段对比"
             }
         }
@@ -93,9 +104,18 @@ private struct DiffView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Toggle("忽略行首尾空白", isOn: $model.trim)
-                    .onChange(of: model.trim) { if model.result != nil || model.busy { model.compare() } }
+            HStack(spacing: 10) {
+                Picker("对比方式", selection: $model.json) {
+                    Text("文本").tag(false)
+                    Text("JSON").tag(true)
+                }.pickerStyle(.segmented).labelsHidden().frame(width: 116)
+                if !model.json {
+                    Toggle("忽略首尾空白", isOn: $model.trim)
+                }
+                Toggle("忽略大小写", isOn: $model.ignoreCase)
+                    .actionHint(model.json ? "仅忽略字符串值的大小写，键名保持精确匹配" : "忽略文本大小写")
+                Toggle("仅显示差异", isOn: $model.onlyChanges)
+                Spacer(minLength: 0)
                 Button {
                     let compare = model.result != nil
                     model.edit()
@@ -105,7 +125,6 @@ private struct DiffView: View {
                     if compare { model.compare() }
                 } label: { Label("交换", systemImage: "arrow.left.arrow.right") }.actionHint("交换原文和新版")
                 Button("清空") { clear = true }.disabled(model.left.isEmpty && model.right.isEmpty)
-                Spacer()
                 if model.busy { ProgressView().controlSize(.small) }
                 if model.result != nil || model.busy {
                     Button("返回编辑") { model.edit() }.keyboardShortcut(.escape, modifiers: [])
@@ -122,7 +141,7 @@ private struct DiffView: View {
             }.frame(height: 42)
             Divider()
             if let diff = model.result {
-                DiffRows(diff: diff, current: $model.current, notice: model.message)
+                DiffRows(diff: diff, current: $model.current, notice: model.message, filtered: model.onlyChanges, json: model.json)
             } else {
                 HStack(spacing: 0) {
                     editor(true)
@@ -130,7 +149,7 @@ private struct DiffView: View {
                     editor(false)
                 }.disabled(model.busy)
                 Divider()
-                Text(model.message.isEmpty ? "⌘↩ 开始对比   ·   仅在本机处理，退出 Peggy 后清空" : model.message)
+                Text(model.message.isEmpty ? (model.json ? "⌘↩ 对比字段路径   ·   忽略对象键顺序，数组按下标比较" : "⌘↩ 开始对比   ·   仅在本机处理，退出 Peggy 后清空") : model.message)
                     .foregroundStyle(.secondary).frame(height: 36)
             }
         }.background(Color(nsColor: .windowBackgroundColor)).tint(Color.peggyAccent)
@@ -184,13 +203,18 @@ private struct DiffRows: View {
     let diff: TextDiff
     @Binding var current: Int
     let notice: String
+    let filtered, json: Bool
 
     var body: some View {
         ScrollViewReader { proxy in
             VStack(spacing: 0) {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        ForEach(diff.rows) { row in
+                        if filtered && diff.groups.isEmpty {
+                            Label("没有符合条件的差异", systemImage: "checkmark.circle")
+                                .foregroundStyle(.secondary).padding(.top, 64)
+                        }
+                        ForEach(filtered ? diff.differences : diff.rows) { row in
                             HStack(alignment: .top, spacing: 0) {
                                 cell(row, true)
                                 cell(row, false)
@@ -224,21 +248,24 @@ private struct DiffRows: View {
                             .keyboardShortcut("g").actionHint("下一处差异 ⌘G")
                     }
                 }.padding(.horizontal, 15).frame(height: 42)
-            }.onAppear { if (diff.groups.first ?? 0) > 4 { jump(0, proxy) } }
+            }.onAppear { if !filtered && (diff.groups.first ?? 0) > 4 { jump(0, proxy) } }
+                .onChange(of: filtered) { jump(0, proxy) }
         }
     }
 
     private func jump(_ offset: Int, _ proxy: ScrollViewProxy) {
         guard !diff.groups.isEmpty else { return }
         current = (current + offset + diff.groups.count) % diff.groups.count
-        proxy.scrollTo(max(0, diff.groups[current] - 2), anchor: .top)
+        proxy.scrollTo(filtered ? diff.groups[current] : max(0, diff.groups[current] - 2), anchor: .top)
     }
 
     private func cell(_ row: TextDiff.Row, _ original: Bool) -> some View {
         let index = original ? row.left : row.right
         return HStack(alignment: .top, spacing: 6) {
-            Text(index.map { String($0+1) } ?? "").foregroundStyle(.secondary)
-                .font(.system(size: 11, design: .monospaced)).frame(width: 42, alignment: .trailing)
+            if !json {
+                Text(index.map { String($0+1) } ?? "").foregroundStyle(.secondary)
+                    .font(.system(size: 11, design: .monospaced)).frame(width: 42, alignment: .trailing)
+            } else { Color.clear.frame(width: 6, height: 1) }
             Text(row.changed && index != nil ? (original ? "−" : "+") : " ")
                 .foregroundStyle(original ? Color.red : Color.green)
             if let index {

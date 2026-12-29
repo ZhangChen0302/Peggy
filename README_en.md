@@ -89,7 +89,11 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 
 Paste both versions and press ⌘Return. Alternatively, send two entries from clipboard history or the scratchpad’s text tools to compare automatically. Use ⌘G and ⇧⌘G to move between changes. Text stays in memory until Peggy quits.
 
+Choose **JSON** to compare values by path. Object key order and formatting are ignored. Arrays use indices. **Ignore case** applies to string values only in JSON mode. **Changes only** keeps navigation and original text line numbers. Copy always uses the original input.
+
 <p align="center"><img src="assets/text-diff.png" width="850" alt="Compare two configuration files with inline changes" /></p>
+
+<p align="center"><img src="assets/json-diff.png" width="740" alt="Changed JSON paths only" /></p>
 
 ## 📦 Installation
 

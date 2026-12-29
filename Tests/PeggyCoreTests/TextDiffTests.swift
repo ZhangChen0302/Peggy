@@ -26,3 +26,38 @@ final class TextDiffTests: XCTestCase {
         XCTAssertEqual(try TextDiff(text,text+"x").modified,1)
     }
 }
+
+extension TextDiffTests {
+    func testFoldedHighlightAndFilter() throws {
+        let d = try TextDiff("Hello\n ABC1\nend\nlast", "HELLO\nabc2 \nend\nnew", trim: true, ignoreCase: true)
+        XCTAssertEqual(d.differences.map(\.id), [1,3])
+        XCTAssertEqual(d.differences.first?.removed, [4])
+        XCTAssertEqual(d.differences.first?.inserted, [3])
+        XCTAssertEqual(d.original.first, "Hello")
+    }
+
+    func testObjectOrderAndCase() throws {
+        let a = #"{"name":"PEGGY","data":{"number":1}}"#
+        let b = #"{ "data": {"number":1.0}, "name":"Peggy" }"#
+        XCTAssertEqual(try TextDiff(a,b,json:true).modified, 1)
+        XCTAssertTrue(try TextDiff(a,b,ignoreCase:true,json:true).differences.isEmpty)
+        let keys = try TextDiff(#"{"A":1}"#, #"{"a":1}"#, ignoreCase:true,json:true)
+        XCTAssertEqual([keys.deleted,keys.added],[1,1])
+    }
+
+    func testTypesPathsAndArrays() throws {
+        let d = try TextDiff(#"{"a.b":null,"x":[1,true],"z":[]}"#, #"{"x":[true,1],"z":{},"a":{"b":null}}"#, json:true)
+        XCTAssertEqual([d.deleted,d.added,d.modified],[1,1,3])
+        XCTAssertTrue(d.original.contains(#"$["a.b"] = null"#))
+        XCTAssertTrue(d.revised.contains("$.a.b = null"))
+        XCTAssertTrue(d.revised.contains("$.x[0] = true"))
+        XCTAssertEqual(d.groups.count,5)
+        XCTAssertEqual(try TextDiff("1",#""1""#,json:true).modified,1)
+    }
+
+    func testInvalidSide() {
+        XCTAssertThrowsError(try TextDiff("{}", "{", json:true)) { error in
+            guard case TextDiff.Failure.invalidJSON(false) = error else { return XCTFail() }
+        }
+    }
+}

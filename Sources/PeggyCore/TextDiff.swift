@@ -11,10 +11,27 @@ public struct TextDiff: Sendable {
     public private(set) var rows: [Row] = []
     public private(set) var groups: [Int] = []
     public private(set) var added = 0, deleted = 0, modified = 0
-    public enum Failure: Error { case tooLarge }
+    public enum Failure: Error { case tooLarge, invalidJSON(original: Bool) }
 
-    public init(_ lhs: String, _ rhs: String, trim: Bool = false) throws {
+    public var differences: [Row] { rows.filter(\.changed) }
+
+    public init(_ lhs: String, _ rhs: String, trim: Bool = false, ignoreCase: Bool = false, json: Bool = false) throws {
         guard lhs.utf8.count + rhs.utf8.count <= 2_000_000 else { throw Failure.tooLarge }
+        var budget = 2_000_000
+        if json {
+            let comparison = try JSONComparison(lhs, rhs, ignoreCase: ignoreCase)
+            original = comparison.left
+            revised = comparison.right
+            for pair in comparison.pairs {
+                if pair.changed {
+                    groups.append(rows.count)
+                    appendChange(pair.left, pair.right, trim: false, ignoreCase: ignoreCase, budget: &budget)
+                } else {
+                    rows.append(Row(id: rows.count, left: pair.left, right: pair.right, changed: false, removed: [], inserted: []))
+                }
+            }
+            return
+        }
         func lines(_ text: String) -> [String] {
             text.isEmpty ? [] : text.split(maxSplits: 10000, omittingEmptySubsequences: false, whereSeparator: \.isNewline).map(String.init)
         }
@@ -22,7 +39,10 @@ public struct TextDiff: Sendable {
         revised = lines(rhs)
         guard max(original.count, revised.count) <= 10000 else { throw Failure.tooLarge }
         func normalized(_ lines: [String]) -> [String] {
-            trim ? lines.map { $0.trimmingCharacters(in: .whitespaces) } : lines
+            lines.map {
+                let value = trim ? $0.trimmingCharacters(in: .whitespaces) : $0
+                return ignoreCase ? value.folding(options: .caseInsensitive, locale: nil) : value
+            }
         }
         let a = normalized(original), b = normalized(revised)
         var start = 0, endA = a.count, endB = b.count
@@ -52,7 +72,6 @@ public struct TextDiff: Sendable {
         }
         for i in 0..<start { rows.append(equal(i,i)) }
         var i = start, j = start
-        var budget = 2_000_000
         while i < endA || j < endB {
             try Task.checkCancellation()
             if i < endA, j < endB, x[i] == y[j] {
@@ -70,24 +89,41 @@ public struct TextDiff: Sendable {
             }
             for n in 0..<max(i-l,j-r) {
                 let left = l+n < i ? l+n : nil, right = r+n < j ? r+n : nil
-                var removed = Set<Int>(), inserted = Set<Int>()
-                if let left, let right {
-                    modified += 1
-                    let old = original[left], new = revised[right]
-                    let length = old.utf8.count + new.utf8.count
-                    if length <= 1200 && length*length <= budget {
-                        budget -= length*length
-                        for change in Array(new).difference(from: Array(old)) {
-                            switch change {
-                            case .remove(let offset, _, _): removed.insert(offset)
-                            case .insert(let offset, _, _): inserted.insert(offset)
-                            }
-                        }
-                    }
-                } else if left == nil { added += 1 } else { deleted += 1 }
-                rows.append(Row(id: rows.count, left: left, right: right, changed: true, removed: removed, inserted: inserted))
+                appendChange(left, right, trim: trim, ignoreCase: ignoreCase, budget: &budget)
             }
         }
         for offset in 0..<(a.count-endA) { rows.append(equal(endA+offset,endB+offset)) }
+    }
+
+    private mutating func appendChange(_ left: Int?, _ right: Int?, trim: Bool, ignoreCase: Bool, budget: inout Int) {
+        var removed = Set<Int>(), inserted = Set<Int>()
+        if let left, let right {
+            modified += 1
+            let old = original[left], new = revised[right]
+            let length = old.utf8.count + new.utf8.count
+            if length <= 1200 && length*length <= budget {
+                budget -= length*length
+                // Keep offsets into the original graphemes even when folding expands a character.
+                func tokens(_ s: String) -> [(Int, Character)] {
+                    var chars = Array(s.enumerated())[...]
+                    if trim {
+                        while chars.first?.element.isWhitespace == true { chars.removeFirst() }
+                        while chars.last?.element.isWhitespace == true { chars.removeLast() }
+                    }
+                    return chars.flatMap { index, char in
+                        let value = ignoreCase ? String(char).folding(options: .caseInsensitive, locale: nil) : String(char)
+                        return value.map { (index, $0) }
+                    }
+                }
+                let a = tokens(old), b = tokens(new)
+                for change in b.difference(from: a, by: { $0.1 == $1.1 }) {
+                    switch change {
+                    case .remove(let i, _, _): removed.insert(a[i].0)
+                    case .insert(let j, _, _): inserted.insert(b[j].0)
+                    }
+                }
+            }
+        } else if left == nil { added += 1 } else { deleted += 1 }
+        rows.append(Row(id: rows.count, left: left, right: right, changed: true, removed: removed, inserted: inserted))
     }
 }

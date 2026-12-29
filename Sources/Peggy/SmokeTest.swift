@@ -52,6 +52,32 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         window.close()
         hooks.launch(.diff)
         check(model.left == old && model.right == new && model.panel !== window, "reopen keeps session")
+        guard let reopened = model.panel, let view = reopened.contentView else { exit(2) }
+        reopened.setContentSize(reopened.contentMinSize)
+        model.left = #"{"service":"Peggy","server":{"debug":true,"port":8080},"items":[{"price":25}],"legacy":null}"#
+        model.right = #"{"items":[{"price":30}],"server":{"port":8090,"debug":true},"service":"PEGGY","cache":true}"#
+        model.json = true
+        model.compare()
+        await wait(300)
+        check(model.result?.modified == 3, "JSON aligned by path")
+        model.ignoreCase = true
+        model.onlyChanges = true
+        await wait(400)
+        check(view.bounds.width >= 740 && view.bounds.height >= 340, "diff controls fit at minimum size")
+        check(model.result?.differences.count == 4 && model.result?.modified == 2, "toggle case and changed rows")
+        guard let preview = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
+        view.cacheDisplay(in: view.bounds, to: preview)
+        try! preview.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/json-view.png"))
+        model.onlyChanges = false
+        model.json = false
+        await wait(250)
+        check(model.result?.original == [model.left], "switch back preserves raw input")
+        model.edit()
+        model.right = "{"
+        model.json = true
+        model.compare()
+        await wait(250)
+        check(model.message.contains("新版") && model.result == nil && model.right == "{", "invalid JSON identifies side")
         hooks.setEnabled(.diff, false)
         hooks.launch(.diff)
         check(model.panel == nil, "disabled blocks launch")
