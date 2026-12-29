@@ -1,0 +1,123 @@
+name: Release DMG
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to build (e.g. 0.1.0-beta.1); defaults to VERSION file"
+        required: false
+        type: string
+      create_release:
+        description: "Create a GitHub Release when run manually"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  release-dmg:
+    name: Build & Publish Universal DMG
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Determine version metadata
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+            SHOULD_RELEASE="true"
+          else
+            INPUT_VER="${{ inputs.version }}"
+            if [[ -n "$INPUT_VER" ]]; then
+              VERSION="${INPUT_VER#v}"
+            else
+              VERSION="$(tr -d '[:space:]' < VERSION)"
+            fi
+            TAG="v${VERSION}"
+            SHOULD_RELEASE="${{ inputs.create_release }}"
+          fi
+
+          PRERELEASE="false"
+          if [[ "$VERSION" == *"-"* ]]; then
+            PRERELEASE="true"
+          fi
+
+          BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "build_number=${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
+          echo "should_release=${SHOULD_RELEASE}" >> "$GITHUB_OUTPUT"
+
+      - name: Run unit tests
+        run: swift test
+
+      - name: Build Universal DMG
+        env:
+          PEGGY_VERSION: ${{ steps.meta.outputs.version }}
+          PEGGY_BUILD: ${{ steps.meta.outputs.build_number }}
+          PEGGY_UNIVERSAL: "1"
+          PEGGY_SIGN_IDENTITY: "-"
+        run: ./scripts/package-dmg.sh
+
+      - name: Upload DMG workflow artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Peggy-${{ steps.meta.outputs.version }}-universal-dmg
+          path: |
+            .build/dist/*.dmg
+            .build/dist/*.dmg.sha256
+
+      - name: Publish GitHub Release
+        if: steps.meta.outputs.should_release == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.meta.outputs.tag }}
+          VERSION: ${{ steps.meta.outputs.version }}
+          PRERELEASE: ${{ steps.meta.outputs.prerelease }}
+        run: |
+          DMG_FILE=".build/dist/Peggy-${VERSION}-universal.dmg"
+          SHA_FILE="${DMG_FILE}.sha256"
+          SHA_VALUE="$(awk '{print $1}' "$SHA_FILE")"
+
+          cat > /tmp/release_notes.md <<EOF
+          ## Peggy ${TAG}
+
+          ### 安装说明
+          1. 下载下方 \`Peggy-${VERSION}-universal.dmg\`（支持 Apple Silicon 与 Intel，需 **macOS 14.0+**）。
+          2. 双击打开 DMG，将 **Peggy.app** 拖入 **Applications**。
+          3. 当前版本使用开源临时签名（尚未经过 Apple 公证），首次打开如遇 Gatekeeper 提示「已损坏」或「无法验证开发者」，请在终端运行一次：
+             \`\`\`bash
+             xattr -cr /Applications/Peggy.app
+             \`\`\`
+
+          ### SHA-256
+          \`\`\`
+          ${SHA_VALUE}  Peggy-${VERSION}-universal.dmg
+          \`\`\`
+          EOF
+
+          EXTRA_ARGS=()
+          if [[ "$PRERELEASE" == "true" ]]; then
+            EXTRA_ARGS+=(--prerelease)
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" "$DMG_FILE" "$SHA_FILE" --clobber
+          else
+            gh release create "$TAG" "$DMG_FILE" "$SHA_FILE" \
+              --title "Peggy ${TAG}" \
+              --notes-file /tmp/release_notes.md \
+              --generate-notes \
+              "${EXTRA_ARGS[@]}"
+          fi

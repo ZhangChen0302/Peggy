@@ -1,0 +1,49 @@
+name: Bug 反馈 / Bug Report
+description: 反馈在使用 Peggy 时遇到的问题
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题描述 / Description
+      description: 清晰简洁地描述发生了什么问题。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤 / Steps to Reproduce
+      placeholder: |
+        1. 打开洞洞板...
+        2. 点击/按下快捷键...
+        3. 出现异常...
+    validations:
+      required: true
+  - type: input
+    id: peggy_version
+    attributes:
+      label: Peggy 版本 / Peggy Version
+      placeholder: 例如 0.1.0-beta.1
+    validations:
+      required: true
+  - type: input
+    id: macos_version
+    attributes:
+      label: macOS 版本与芯片 / macOS & Chip
+      placeholder: 例如 macOS 15.2 / Apple M2
+    validations:
+      required: true
+  - type: checkboxes
+    id: permissions
+    attributes:
+      label: 已授予的系统权限 / Granted Permissions
+      options:
+        - label: 屏幕录制 (Screen Recording)
+        - label: 辅助功能 (Accessibility)
+        - label: 通知 (Notifications)
+  - type: textarea
+    id: extra
+    attributes:
+      label: 截图或补充信息 / Screenshots & Additional Context
+      description: 如有截图、多显示器布局说明或崩溃日志可附在此处。
