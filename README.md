@@ -1,0 +1,144 @@
+<div align="center">
+  <img src="assets/app-icon.png" alt="Peggy App Icon" width="128" height="128" />
+  <h1>Peggy · 洞洞板</h1>
+  <p><strong>随手挂在屏幕边缘的洞洞板 · Everything you need, pegged at the edge.</strong></p>
+  <p>
+    <a href="https://github.com/ZhangChen0302/Peggy/releases"><img src="https://img.shields.io/github/v/release/ZhangChen0302/Peggy?include_prereleases&label=Release" alt="Release" /></a>
+    <img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+" />
+    <img src="https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.10+" />
+    <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangChen0302/Peggy" alt="License: GPL-3.0" /></a>
+    <a href="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml"><img src="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
+  </p>
+  <p>
+    <strong>简体中文</strong> · <a href="README_en.md">English</a>
+  </p>
+</div>
+
+---
+
+**Peggy** 是一款使用纯原生 **Swift + SwiftUI + AppKit** 开发的 macOS 效率工具，零第三方依赖。它将截图、画板、剪贴板历史、本地 OCR 取字、划词翻译、取色、文件中转、快速待办等日常工具收进一块**可停靠在屏幕边缘的自由洞洞板**——挂什么、挂在哪、占多大空间，都由你决定。
+
+<div align="center">
+  <table>
+    <tr>
+      <td align="center">
+        <img src="assets/preview-light.png" alt="Peggy 浅色模式" width="320" /><br />
+        <sub>浅色外观（暖白默认主题）</sub>
+      </td>
+      <td align="center">
+        <img src="assets/preview-dark.png" alt="Peggy 深色模式" width="320" /><br />
+        <sub>深色外观</sub>
+      </td>
+    </tr>
+  </table>
+</div>
+
+## ✨ 核心特点
+
+- **边缘触发展开 + 快捷栏**：支持停靠屏幕四边，可选「触边展开整板」「触边显示快捷栏」「常驻快捷栏」三种交互方式，也能通过全局快捷键直接调用。
+- **自由网格编排**：支持 4–8 列自适应网格，每个挂件可独立调整宽高，多套洞洞板模板按场景一键切换；应用、文件与文件夹可直接拖入挂上板面。
+- **12 个开箱即用的内置挂件**：覆盖截图、画板、剪贴板、取字、翻译、待办、文件中转、取色、草稿纸、二维码、屏幕标注、防休眠。
+- **跨挂件无缝联动 & 拖放**：截图可直接钉屏、取字翻译、识别二维码或送入画板拼图；剪贴板图片/文字可直接拖到洞洞板对应挂件触发动作。
+- **原生轻量 & 隐私优先**：纯原生构建，无后台账号体系、不强制云同步；剪贴板、OCR 识别、待办、文件中转均在本地完成。
+
+## 🧩 内置挂件一览
+
+| 挂件 | 默认快捷键 | 主要能力 |
+| --- | :---: | --- |
+| **截图 & 长截图** | `⌃⌥S` | 框选截图、滚动长截图、矩形/箭头/画笔/马赛克/文字/序号标注、钉屏浮窗 |
+| **画板** | 可自定 | 多图自由摆放、独立缩放、图内/连线标注、自动排版、导出 PNG / JPEG / PDF 拼图 |
+| **剪贴板历史** | `⌃⌥V` | 文本/图片/链接/色值历史、关键词搜索、空格预览、收藏分组、队列粘贴、应用排除 |
+| **本地取字 (OCR)** | `⌃⌥O` | 本机离线识别中英文、交互式校对窗、一键送入翻译/草稿/二维码 |
+| **划词翻译** | `⌃⌥T` | 划词或输入翻译，支持有道/Apple/DeepL 及 OpenAI 兼容 AI 接口并行对照 |
+| **屏幕标注** | `⌃⌥D` | 实时在桌面任意窗口上绘图批注，支持穿透操作下层窗口与一键截屏 |
+| **待办清单** | 可自定 | 板面内编辑、自然语言时间提醒（如「明天下午三点开会」）、快捷栏悬停预览 |
+| **文件中转** | `⌃⌥F` | 分批收集文件/文件夹/图片/链接，整批拖出、预览、打包 ZIP |
+| **取色与色板** | `⌃⌥I` | 逐像素微调取色、单次/连续取色、收藏色板并复制 CSS 变量 |
+| **草稿纸** | `⌃⌥N` | 临时多页文本草稿、置顶、JSON 格式化/压缩、时间戳转本地时间 |
+| **二维码** | `⌃⌥Q` | 文字/网址生成 PNG 二维码，支持框选/粘贴/拖入一图多码识别 |
+| **防休眠** | `⌃⌥K` | 一键防休眠、定时时长、可选保持屏幕常亮 |
+
+### 跨挂件联动
+
+| 起点 | 支持直接流转到 |
+| --- | --- |
+| 截图工具条「…」 | 取字并翻译、识别二维码、放入文件中转 |
+| 画板右键「使用原图」 | 取字校对、取字并翻译、识别二维码、钉屏、放入文件中转 |
+| 剪贴板历史右键图片 | 取字校对、取字并翻译、识别二维码、钉屏、加入画板、继续标注 |
+| 剪贴板历史右键文字 | 送到翻译、新建草稿、生成二维码 |
+| 拖放图片 / 文字到洞洞板 | 拖到画板追加图片、拖到取字/二维码即时识别、拖到草稿纸新建页、拖到翻译预填 |
+
+## 📦 安装
+
+### 方式一：下载安装包（推荐）
+
+前往 [Releases](https://github.com/ZhangChen0302/Peggy/releases) 页面下载最新版本的 `Peggy-x.x.x-universal.dmg`（兼容 Apple Silicon 与 Intel 芯片，要求 **macOS 14.0+**），双击挂载后将 **Peggy.app** 拖入 **Applications** 即可。
+
+> **首次打开提示「已损坏」或「无法验证开发者」？**
+> 当前开源版本尚未经过 Apple 付费公证（Notarization），macOS Gatekeeper 可能会拦截首次启动。拖入 `/Applications` 后，在终端执行一次以下命令解除隔离属性即可：
+> ```bash
+> xattr -cr /Applications/Peggy.app
+> ```
+
+### 方式二：从源码构建
+
+需要 **macOS 14+** 与已安装的 Xcode Swift 工具链（Swift 5.10+）：
+
+```bash
+git clone https://github.com/ZhangChen0302/Peggy.git
+cd Peggy
+swift test
+./scripts/build.sh
+open .build/Peggy.app
+```
+
+如需本地打包 DMG 安装包：
+
+```bash
+PEGGY_UNIVERSAL=1 ./scripts/package-dmg.sh
+# 产物位于 .build/dist/
+```
+
+## 🔐 系统权限说明
+
+Peggy 默认常驻菜单栏（六点图标），按需申请系统权限，拒绝权限时其余挂件仍可正常使用：
+
+- **屏幕录制**：用于截图、长截图、取字（OCR）、取色、二维码框选识别。
+- **辅助功能**：用于划词翻译自动读取选区、直接粘贴以及应用快捷动作（如新建便笺/窗口）。
+- **通知**：仅在为待办事项设置提醒时间时按需申请。
+
+## ⌨️ 默认快捷键速查
+
+<details>
+<summary>点击展开默认全局快捷键列表（可在「设置 → 全局快捷键」自由修改）</summary>
+
+| 动作 | 默认快捷键 |
+| --- | :---: |
+| 显示或收起洞洞板 | `⌃⌥P` |
+| 框选截图 | `⌃⌥S` |
+| 屏幕标注 | `⌃⌥D` |
+| 剪贴板历史 | `⌃⌥V` |
+| 本机取字 (OCR) | `⌃⌥O` |
+| 划词翻译 | `⌃⌥T` |
+| 取色 | `⌃⌥I` |
+| 文件中转 | `⌃⌥F` |
+| 草稿纸 | `⌃⌥N` |
+| 二维码 | `⌃⌥Q` |
+| 防休眠 | `⌃⌥K` |
+
+</details>
+
+## 🛡️ 隐私与数据
+
+- **零账号登录、零遥测上报**，无任何内置数据统计。
+- **剪贴板历史**默认关闭，需要手动开启记录；支持设置排除应用与自动清理期限，仅保存在本机。
+- **OCR 取字与二维码识别**均使用 macOS 系统原生 Vision 框架在本机离线完成。
+- **联网场景透明**：仅在你主动触发翻译服务（如远程词典或自行配置的 AI 接口）时发起网络请求，不保存翻译历史。
+
+## 🤝 参与贡献
+
+欢迎通过 [Issues](https://github.com/ZhangChen0302/Peggy/issues) 反馈 Bug 或提出功能建议，也欢迎提交 Pull Request。详细开发与测试说明请查看 [CONTRIBUTING.md](CONTRIBUTING.md)。
+
+## 📄 开源协议
+
+本项目基于 [GNU General Public License v3.0 (GPL-3.0)](LICENSE) 协议开源。你可以自由使用、修改和商用本软件，但在分发修改后的版本时须以相同协议开源。
