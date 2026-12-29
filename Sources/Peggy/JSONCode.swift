@@ -64,40 +64,20 @@ enum JSONCode {
 }
 
 struct JSONEditor: NSViewRepresentable {
-    @ObservedObject var model: JSONWindow
-    let input: Bool
+    let page: JSONPage
     @Environment(\.colorScheme) var scheme
     func makeNSView(context: Context) -> NSScrollView {
-        let scroll = NSTextView.scrollableTextView()
-        let text = scroll.documentView as! NSTextView
-        text.isRichText = false
-        text.isEditable = input
-        text.isSelectable = true
-        text.isAutomaticQuoteSubstitutionEnabled = false
-        text.isAutomaticDashSubstitutionEnabled = false
-        text.isAutomaticTextReplacementEnabled = false
-        text.isAutomaticSpellingCorrectionEnabled = false
-        text.isContinuousSpellCheckingEnabled = false
-        text.usesFindPanel = true
-        text.allowsUndo = input
-        text.textContainerInset = NSSize(width: 12, height: 14)
-        text.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
-        if input { text.delegate = model; model.editor = text }
-        return scroll
+        let view = page.scroll
+        DispatchQueue.main.async { [weak view] in
+            guard let window = view?.window, !(window.firstResponder is NSTextView) else { return }
+            window.makeFirstResponder(view?.documentView)
+        }
+        return view
     }
-
     func updateNSView(_ scroll: NSScrollView, context: Context) {
-        guard let text = scroll.documentView as? NSTextView else { return }
-        if input {
-            if !text.hasMarkedText(), text.string != model.source { text.string = model.source }
-        } else {
-            let dark = scheme == .dark
-            let value = model.output ?? ""
-            let paper = dark ? JSONCode.darkPaper : JSONCode.lightPaper
-            if text.string != value || text.backgroundColor != paper {
-                text.backgroundColor = paper
-                text.textStorage?.setAttributedString(JSONCode.styled(value, dark: dark))
-            }
+        if page.darkEditor != (scheme == .dark) {
+            page.darkEditor = scheme == .dark
+            page.highlight()
         }
     }
 }

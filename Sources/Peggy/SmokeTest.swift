@@ -31,52 +31,76 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         hooks.launch(.json)
         await wait(250)
         guard let panel = tool.panel, let view = panel.contentView else { exit(2) }
-        check(panel.isVisible && panel.toolAccessory != nil && tool.editor != nil, "JSON editor and window")
+        check(panel.isVisible && panel.toolAccessory != nil && tool.current.editor.window === panel, "JSON editor and window")
         hooks.scratch.create(text: raw)
         hooks.scratch.sendToJSON()
         await wait(500)
-        check(tool.source == raw && tool.output?.contains("\n  \"name\"") == true, "draft to formatted result")
+        let page = tool.current
+        check(page.source.contains("\n  \"name\"") && page.tree != nil, "draft to formatted result")
         guard let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
         view.cacheDisplay(in: view.bounds, to: rep)
         try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/json-tool.png"))
         let board = NSPasteboard.withUniqueName()
-        tool.copy(image: false, to: board)
-        check(board.string(forType: .string) == tool.output, "copy result")
+        page.copy(page.source, to: board)
+        check(board.string(forType: .string) == page.source, "copy result")
         for dark in [true,false] {
-            tool.dark = dark
-            tool.render()
+            page.dark = dark
+            page.render()
             await wait(300)
-            guard let image = tool.picture, let data = image.shotPNG else { exit(4) }
+            guard let image = page.picture, let data = image.shotPNG else { exit(4) }
             try! data.write(to: URL(fileURLWithPath: ".build/json-card-\(dark).png"))
             check(image.width >= 1000 && image.height > 400, "render code card")
-            tool.copy(image: true, to: board)
+            page.copyImage(to: board)
             check(board.data(forType: .png) == data, "copy PNG")
             await wait(350)
         }
         let longLine = JSONCode.image(String(repeating: "abc中文123", count: 100), dark: false)
         check((longLine?.height ?? 0) > 600 && longLine?.width == 2000, "wrap long code lines")
         check(JSONCode.image(String(repeating: "a\n", count: 1000), dark: true) == nil, "oversize image fails without clipping")
-        tool.operation = .escape
-        await wait(250)
-        let escaped = tool.output!
-        tool.replace(escaped)
-        tool.operation = .unescape
-        await wait(250)
-        check(tool.output == raw, "escape roundtrip")
-        tool.operation = .format
-        tool.replace("{")
-        await wait(250)
-        check(tool.output == nil && !tool.failure.isEmpty, "invalid input clears stale result")
-        tool.restore()
-        check(tool.source == escaped, "restore previous")
-        check(hooks.dropText([raw], on: .json), "text drop")
-        tool.operation = .compact
+        let formatted = page.source
+        page.refresh(.escape)
         await wait(300)
-        check(tool.output == raw, "last operation wins")
+        check(page.source.hasPrefix("\""), "escape in place")
+        page.refresh(.unescape)
+        await wait(300)
+        check(page.source == formatted, "escape roundtrip")
+        page.replace("{")
+        await wait(250)
+        check(page.tree == nil && !page.failure.isEmpty, "invalid input clears stale tree")
+        page.editor.undoManager?.undo()
+        await wait(300)
+        check(page.source == formatted && page.tree != nil, "undo restores original")
+        check(hooks.dropText([raw], on: .json), "text drop")
+        let next = tool.current
+        await wait(350)
+        check(tool.pages.count == 2 && next !== page, "external text creates second tab")
+        next.refresh(.compact)
+        await wait(300)
+        check(next.source == raw && page.source == formatted, "transform isolated per tab")
+        page.treeMode = true
+        tool.index = 0
+        await wait(350)
+        func captureJSON(_ name: String) {
+            guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try! bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/" + name + ".png"))
+        }
+        captureJSON("json-tree")
+        page.query = "TIME"
+        await wait(250)
+        check(page.matches.count == 1 && next.query.isEmpty, "field search isolated")
+        page.query = "$.tools[*]"
+        await wait(250)
+        check(page.matches.count == 3, "JSONPath results")
+        captureJSON("json-query")
         panel.close()
         hooks.launch(.json)
         await wait(250)
-        check(tool.output == raw && tool.panel !== panel, "reopen JSON")
+        check(tool.current === page && page.matches.count == 3 && tool.panel !== panel, "reopen JSON")
+        tool.close(page)
+        check(tool.current === next && tool.pages.count == 1, "close one tab")
+        tool.close(next)
+        check(tool.current.source.isEmpty, "last tab leaves empty editor")
         hooks.setEnabled(.json, false)
         hooks.launch(.json)
         check(tool.panel == nil, "disable JSON")
