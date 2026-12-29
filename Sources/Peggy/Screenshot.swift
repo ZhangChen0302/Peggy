@@ -216,6 +216,18 @@ final class Screenshot {
         window.makeFirstResponder(window.contentView)
     }
 
+    func beginScroll(_ strip: ScrollStrip, screen: NSScreen) -> ScrollCapture {
+        let session = ScrollCapture(strip: strip, pasteboard: pasteboard)
+        scrolling = session
+        session.done = { [weak self, weak session] result in
+            guard let self, let session, self.scrolling === session else { return }
+            self.scrolling = nil
+            if let result { self.presentLong(result, screen: screen) }
+            else { self.didFinish() }
+        }
+        return session
+    }
+
     func presentLong(_ image: CGImage, screen: NSScreen) {
         let area = screen.visibleFrame.insetBy(dx: 30, dy: 30)
         let width = min(area.width, max(665, min(area.width * 0.68, CGFloat(image.width) / screen.backingScaleFactor)))
@@ -260,7 +272,7 @@ final class Screenshot {
         overlay = window
         previewCanvas = view
         view.output = { [weak self] in self?.finish($0) }
-        if !testing { window.makeKeyAndOrderFront(nil) }
+        if !testing { window.recallPeggyWindow() }
         window.makeFirstResponder(view)
     }
 
@@ -334,13 +346,7 @@ final class Screenshot {
             let frame = overlay.convertToScreen(rect)
             let pixels = canvas.source.geometry.crop(rect)
             cancel()
-            let session = ScrollCapture()
-            scrolling = session
-            session.done = { [weak self] result in
-                self?.scrolling = nil
-                if let result { self?.presentLong(result, screen: screen) }
-                else { self?.didFinish() }
-            }
+            let session = beginScroll(ScrollStrip(image), screen: screen)
             session.start(display: id, screen: screen, frame: frame, pixels: pixels, first: image)
             return
         case .qr:

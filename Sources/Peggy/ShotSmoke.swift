@@ -348,7 +348,23 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
         }
         let tall = page.makeImage()!
         check(strip.result(maxWidth: 132)?.height == 56, "compact stitching preview")
-        controller.presentLong(tall, screen: screen)
+        let session = controller.beginScroll(strip, screen: screen)
+        check(controller.active, "scrolling owns capture")
+        session.finish()
+        check(!controller.active && controller.canvas == nil, "finish releases capture without editor")
+        guard let data = board.data(forType: .png), let result = NSBitmapImageRep(data: data)?.cgImage else { exit(1) }
+        check(pixels(result) == pixels(full), "finish copies stitched pixels without second confirmation")
+        let afterFinish = board.changeCount
+        session.finish()
+        check(board.changeCount == afterFinish, "repeated finish is inert")
+        _ = controller.beginScroll(strip, screen: screen)
+        controller.start(.screenshot)
+        check(!controller.active && board.changeCount != afterFinish, "shortcut finishes next scroll directly")
+        let beforeEditing = board.changeCount
+        controller.beginScroll(strip, screen: screen).cancel()
+        check(!controller.active && board.changeCount == beforeEditing, "cancel scroll leaves clipboard untouched")
+        controller.beginScroll(ScrollStrip(tall), screen: screen).editImage()
+        check(controller.active && board.changeCount == beforeEditing, "explicit long edit waits for confirmation")
         guard let preview = controller.canvas, let root = preview.window?.contentView else { exit(1) }
         check(preview.enclosingScrollView != nil && preview.visibleRect.height < preview.bounds.height &&
               preview.visibleRect.maxY >= preview.bounds.maxY - 1 && preview.window!.frame.width < screen.frame.width, "windowed long preview starts at top")

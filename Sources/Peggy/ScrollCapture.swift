@@ -156,6 +156,14 @@ struct ScrollStrip {
 final class ScrollCapture: NSObject {
     var done: (CGImage?) -> Void = { _ in }
     private var strip: ScrollStrip?
+    private let pasteboard: NSPasteboard
+
+    init(strip: ScrollStrip, pasteboard: NSPasteboard) {
+        self.strip = strip
+        self.pasteboard = pasteboard
+        super.init()
+    }
+
     private let label = NSTextField(labelWithString: "在框内缓慢向下滚动")
     private var panel: NSPanel?
     private var border: NSPanel?
@@ -201,7 +209,6 @@ final class ScrollCapture: NSObject {
         self.display = display
         screenFrame = screen.frame
         screenScale = screen.backingScaleFactor
-        strip = ScrollStrip(first)
         let outline = NSPanel(contentRect: frame.insetBy(dx: -2, dy: -2), styleMask: [.borderless,.nonactivatingPanel], backing: .buffered, defer: false)
         outline.isOpaque = false
         outline.hasShadow = false
@@ -213,9 +220,11 @@ final class ScrollCapture: NSObject {
         border = outline
         let discard = HintButton(title: "取消", target: self, action: #selector(cancel))
         discard.hint = "放弃本次长截图 · Esc"
+        let edit = HintButton(title: "编辑", target: self, action: #selector(editImage))
+        edit.hint = "打开长图编辑器，标注或另存为"
         let accept = HintButton(title: "完成", target: self, action: #selector(finish))
-        accept.hint = "预览已拼接的长图"
-        let controls = NSStackView(views: [label, discard, accept])
+        accept.hint = "复制整张长图并结束截图"
+        let controls = NSStackView(views: [label, discard, edit, accept])
         controls.edgeInsets = NSEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
         controls.distribution = .fill
         label.setContentHuggingPriority(.defaultLow, for: .horizontal)
@@ -329,10 +338,23 @@ final class ScrollCapture: NSObject {
         border?.orderOut(nil)
         strip = nil
     }
-    @objc private func cancel() { guard strip != nil else { return }; stop(); done(nil) }
+    @objc func cancel() { guard strip != nil else { return }; stop(); done(nil) }
     @objc func finish() {
-        guard let result = strip?.result() else { label.stringValue = "内存不足，无法拼接"; return }
+        complete(editing: false)
+    }
+
+    @objc func editImage() {
+        complete(editing: true)
+    }
+
+    private func complete(editing: Bool) {
+        guard let strip else { return }
+        guard let result = strip.result() else { label.stringValue = "内存不足，无法拼接"; return }
+        if !editing && !Screenshot.copy(result, to: pasteboard) {
+            label.stringValue = "复制失败，请重试或编辑保存"
+            return
+        }
         stop()
-        done(result)
+        done(editing ? result : nil)
     }
 }
