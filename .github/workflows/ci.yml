@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+permissions:
+  contents: read
+
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
@@ -24,7 +27,10 @@ jobs:
       - name: Run unit tests
         run: swift test
 
-      - name: Build Peggy.app (ad-hoc)
+      - name: Package native DMG and verify checksum
         env:
           PEGGY_SIGN_IDENTITY: "-"
-        run: ./scripts/build.sh
+        run: |
+          ./scripts/package-dmg.sh
+          cd .build/dist
+          shasum -a 256 -c *.sha256

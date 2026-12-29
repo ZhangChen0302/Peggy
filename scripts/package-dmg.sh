@@ -16,17 +16,26 @@ if [[ "$universal" == "1" ]]; then
 fi
 
 out_dir="${PEGGY_DIST_DIR:-$PWD/.build/dist}"
-mkdir -p "$out_dir"
+mkdir -p "$out_dir" "$PWD/.build"
+if [[ ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+    echo "Invalid release version" >&2
+    exit 1
+fi
 
 stage="$(mktemp -d "$PWD/.build/dmg.XXXXXX")"
 trap 'rm -rf "$stage"' EXIT
 
-build_flags=()
+# build.sh reads PEGGY_UNIVERSAL. Avoid expanding an empty array under macOS Bash 3.2.
+PEGGY_VERSION="$version" PEGGY_OUTPUT_APP="$stage/Peggy.app" ./scripts/build.sh
 if [[ "$universal" == "1" ]]; then
-    build_flags+=(--universal)
+    archs="$(lipo -archs "$stage/Peggy.app/Contents/MacOS/Peggy")"
+    for arch in arm64 x86_64; do
+        if [[ " $archs " != *" $arch "* ]]; then
+            echo "Missing $arch in universal build ($archs)" >&2
+            exit 1
+        fi
+    done
 fi
-
-PEGGY_VERSION="$version" PEGGY_OUTPUT_APP="$stage/Peggy.app" ./scripts/build.sh "${build_flags[@]}"
 
 dmg_name="Peggy-${version}-${arch_label}.dmg"
 dmg_path="${out_dir}/${dmg_name}"

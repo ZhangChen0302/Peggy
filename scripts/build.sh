@@ -38,6 +38,14 @@ app_version="${app_version#v}"
 short_version="${app_version%%-*}"
 build_number="${PEGGY_BUILD:-1}"
 bundle_id="${PEGGY_BUNDLE_ID:-io.github.zhangchen0302.peggy}"
+# Preserve the original development app's preferences and Keychain service
+# only on in-place rebuilds. Fresh installs and staged DMGs use the public ID.
+if [[ -z "${PEGGY_BUNDLE_ID:-}" && -f "$destination/Contents/Info.plist" ]]; then
+    previous_id="$(plutil -extract CFBundleIdentifier raw "$destination/Contents/Info.plist" 2>/dev/null || true)"
+    if [[ "$previous_id" == local.peggy.desktop ]]; then
+        bundle_id="$previous_id"
+    fi
+fi
 
 identity="${PEGGY_SIGN_IDENTITY:-}"
 if "$smoke"; then
@@ -88,6 +96,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleExecutable</key><string>Peggy</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>${short_version}</string>
+<key>PeggyVersion</key><string>${app_version}</string>
 <key>CFBundleVersion</key><string>${build_number}</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>

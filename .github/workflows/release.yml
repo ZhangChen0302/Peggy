@@ -30,22 +30,29 @@ jobs:
       - name: Determine version metadata
         id: meta
         shell: bash
+        env:
+          INPUT_VER: ${{ inputs.version }}
+          INPUT_RELEASE: ${{ inputs.create_release }}
         run: |
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
             TAG="${GITHUB_REF_NAME}"
             VERSION="${TAG#v}"
             SHOULD_RELEASE="true"
           else
-            INPUT_VER="${{ inputs.version }}"
             if [[ -n "$INPUT_VER" ]]; then
               VERSION="${INPUT_VER#v}"
             else
               VERSION="$(tr -d '[:space:]' < VERSION)"
             fi
             TAG="v${VERSION}"
-            SHOULD_RELEASE="${{ inputs.create_release }}"
+            SHOULD_RELEASE="$INPUT_RELEASE"
           fi
 
+          [[ "$VERSION" =~ ^[0-9]+[.][0-9]+[.][0-9]+(-[0-9A-Za-z.-]+)?$ ]] || exit 1
+          if [[ "$SHOULD_RELEASE" == true && "$VERSION" != "$(tr -d '[:space:]' < VERSION)" ]]; then
+            echo "Release version must match VERSION" >&2
+            exit 1
+          fi
           PRERELEASE="false"
           if [[ "$VERSION" == *"-"* ]]; then
             PRERELEASE="true"
@@ -93,13 +100,12 @@ jobs:
           cat > /tmp/release_notes.md <<EOF
           ## Peggy ${TAG}
 
+          $(awk -v heading="[$VERSION]" '/^## / { show = ($2 == heading); next } show' CHANGELOG.md)
+
           ### 安装说明
-          1. 下载下方 \`Peggy-${VERSION}-universal.dmg\`（支持 Apple Silicon 与 Intel，需 **macOS 14.0+**）。
-          2. 双击打开 DMG，将 **Peggy.app** 拖入 **Applications**。
-          3. 当前版本使用开源临时签名（尚未经过 Apple 公证），首次打开如遇 Gatekeeper 提示「已损坏」或「无法验证开发者」，请在终端运行一次：
-             \`\`\`bash
-             xattr -cr /Applications/Peggy.app
-             \`\`\`
+          1. 请下载下方的 Peggy-${VERSION}-universal.dmg 和同名 .sha256 文件，支持 macOS 14+ 的 Apple Silicon 和 Intel Mac。
+          2. 在下载目录运行 **shasum -a 256 -c Peggy-${VERSION}-universal.dmg.sha256**。校验通过后，退出旧版并将 Peggy.app 拖入「应用程序」。
+          3. 当前版本使用临时签名，尚未经过 Apple 公证。若提示无法验证开发者，请参考 [Apple 的说明](https://support.apple.com/zh-cn/102445)。文件损坏或校验失败时请停止安装。
 
           ### SHA-256
           \`\`\`
@@ -107,17 +113,14 @@ jobs:
           \`\`\`
           EOF
 
-          EXTRA_ARGS=()
+          EXTRA_ARGS=(--target "$GITHUB_SHA")
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            EXTRA_ARGS+=(--verify-tag)
+          fi
           if [[ "$PRERELEASE" == "true" ]]; then
             EXTRA_ARGS+=(--prerelease)
           fi
-
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$DMG_FILE" "$SHA_FILE" --clobber
-          else
-            gh release create "$TAG" "$DMG_FILE" "$SHA_FILE" \
-              --title "Peggy ${TAG}" \
-              --notes-file /tmp/release_notes.md \
-              --generate-notes \
-              "${EXTRA_ARGS[@]}"
-          fi
+          gh release create "$TAG" "$DMG_FILE" "$SHA_FILE" \
+            --title "Peggy ${TAG}" \
+            --notes-file /tmp/release_notes.md \
+            "${EXTRA_ARGS[@]}"

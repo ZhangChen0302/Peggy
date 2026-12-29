@@ -5,7 +5,7 @@
   <p>
     <a href="https://github.com/ZhangChen0302/Peggy/releases"><img src="https://img.shields.io/github/v/release/ZhangChen0302/Peggy?include_prereleases&label=Release" alt="Release" /></a>
     <img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+" />
-    <img src="https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.10+" />
+    <img src="https://img.shields.io/badge/Swift-6.0%2B-F05138?logo=swift&logoColor=white" alt="Swift 6.0+" />
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangChen0302/Peggy" alt="License: GPL-3.0" /></a>
     <a href="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml"><img src="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   </p>
@@ -16,7 +16,13 @@
 
 ---
 
-**Peggy** 是一款使用纯原生 **Swift + SwiftUI + AppKit** 开发的 macOS 效率工具，零第三方依赖。它将截图、画板、剪贴板历史、本地 OCR 取字、划词翻译、取色、文件中转、快速待办等日常工具收进一块**可停靠在屏幕边缘的自由洞洞板**——挂什么、挂在哪、占多大空间，都由你决定。
+把鼠标移到屏幕边缘，找回刚才复制的代码，钉一张截图，或接着写一页草稿。你可以自己挑选工具、摆放位置、调整大小。Peggy 使用 Swift、SwiftUI 和 AppKit 原生开发，无第三方依赖。
+
+### 为什么叫 Peggy？
+
+想象一下工作台前的洞洞板（**pegboard**）。常用的剪刀挂在手边，卷尺挪到顺手的位置，空出来的地方留给下一件工具。
+
+板上用来挂东西的小钉子叫 **peg**，加个亲切的 *-y*，就有了 **Peggy**。在这块屏幕边缘的洞洞板上，截图、取字、草稿纸是「挂件」，用来启动常用 App 的入口叫「挂钩」。
 
 <div align="center">
   <table>
@@ -32,6 +38,26 @@
     </tr>
   </table>
 </div>
+
+## 🎬 看看 Peggy 怎么用
+
+### 标出报错位置
+
+按 ⌃⌥S 框选，画框、加箭头、打码，按回车复制。遇到超出一屏的日志，选「长截图」后向下滚动，点「完成」直接复制整张长图。需要继续标注时选「编辑」。
+
+<p align="center"><img src="assets/screenshot.gif" width="828" alt="在截图中框出 API 报错，添加箭头、说明和马赛克" /></p>
+
+### 把两张图放在一起讲清楚
+
+把截图加入画板，保留左图全貌，放大右图细节，再用箭头连接两处。讨论结束后，复制当前视野，或导出包含视野外内容的完整画布。
+
+<p align="center"><img src="assets/board.gif" width="980" alt="画板上两张卡片独立缩放，跨图箭头连接细节" /></p>
+
+### 找回刚才复制的 SQL
+
+开启剪贴板记录后，按 ⌃⌥V，输入 SELECT 缩小范围。按空格预览，回车确认。默认只复制到剪贴板。
+
+<p align="center"><img src="assets/clipboard.gif" width="680" alt="在示例剪贴板记录中搜索 SELECT 并预览 SQL" /></p>
 
 ## ✨ 核心特点
 
@@ -74,15 +100,19 @@
 
 前往 [Releases](https://github.com/ZhangChen0302/Peggy/releases) 页面下载最新版本的 `Peggy-x.x.x-universal.dmg`（兼容 Apple Silicon 与 Intel 芯片，要求 **macOS 14.0+**），双击挂载后将 **Peggy.app** 拖入 **Applications** 即可。
 
-> **首次打开提示「已损坏」或「无法验证开发者」？**
-> 当前开源版本尚未经过 Apple 付费公证（Notarization），macOS Gatekeeper 可能会拦截首次启动。拖入 `/Applications` 后，在终端执行一次以下命令解除隔离属性即可：
-> ```bash
-> xattr -cr /Applications/Peggy.app
-> ```
+建议先将 DMG 和同名的 .sha256 文件下载到同一目录，在该目录校验后再安装。以 beta.2 为例。
+
+```bash
+shasum -a 256 -c Peggy-0.1.0-beta.2-universal.dmg.sha256
+```
+
+当前安装包使用临时签名，尚未经过 Apple 公证。校验失败或系统提示文件损坏时请停止安装。若提示无法验证开发者，请参考 [Apple 的说明](https://support.apple.com/zh-cn/102445)。
+
+**从旧版升级**　先退出 Peggy，再替换 beta.1。早期本地开发版与公开版的应用标识不同，切换前可在「设置 → 数据管理」导出配置，切换后再导入布局和快捷键。密钥和隐私偏好不会随配置迁移。请勿同时运行两个版本。
 
 ### 方式二：从源码构建
 
-需要 **macOS 14+** 与已安装的 Xcode Swift 工具链（Swift 5.10+）：
+需要 **macOS 14+** 与Xcode 16+（Swift 6，macOS 15 SDK 或更新版本）：
 
 ```bash
 git clone https://github.com/ZhangChen0302/Peggy.git

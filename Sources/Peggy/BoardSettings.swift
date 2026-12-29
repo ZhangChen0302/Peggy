@@ -229,7 +229,7 @@ private struct BoardSettingsView: View {
                     }.buttonStyle(.plain).actionHint(page.rawValue)
                 }
                 Spacer()
-                Text("Peggy " + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""))
+                Text("Peggy " + (Bundle.main.object(forInfoDictionaryKey: "PeggyVersion") as? String ?? ""))
                     .font(.caption).foregroundStyle(.secondary).padding(.leading, 10)
             }.padding(.horizontal, 12).padding(.vertical, 24).frame(width: 182).background(.thinMaterial)
             Divider()

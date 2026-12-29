@@ -5,7 +5,7 @@
 ## 环境要求
 
 - macOS 14.0+
-- Xcode 15.3+ / Swift 5.10+
+- Xcode 16+ / Swift 6.0+ / macOS 15 SDK+
 
 ## 本地开发与构建
 

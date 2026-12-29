@@ -5,7 +5,7 @@
   <p>
     <a href="https://github.com/ZhangChen0302/Peggy/releases"><img src="https://img.shields.io/github/v/release/ZhangChen0302/Peggy?include_prereleases&label=Release" alt="Release" /></a>
     <img src="https://img.shields.io/badge/macOS-14%2B-000000?logo=apple&logoColor=white" alt="macOS 14+" />
-    <img src="https://img.shields.io/badge/Swift-5.10%2B-F05138?logo=swift&logoColor=white" alt="Swift 5.10+" />
+    <img src="https://img.shields.io/badge/Swift-6.0%2B-F05138?logo=swift&logoColor=white" alt="Swift 6.0+" />
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangChen0302/Peggy" alt="License: GPL-3.0" /></a>
     <a href="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml"><img src="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   </p>
@@ -16,7 +16,11 @@
 
 ---
 
-**Peggy** is a native macOS productivity suite built purely with **Swift + SwiftUI + AppKit** and zero third-party dependencies. It brings everyday tools — screenshot & annotation, moodboard/collage canvas, clipboard history, on-device OCR, translation, color picker, drop shelf, quick to-do, and more — onto a customizable **edge-docked pegboard**.
+Bring your pointer to the edge of the screen to reach a clipboard entry, pin a screenshot or pick up a draft. Choose the tools you use, arrange them on the board and resize each one. Peggy is a native macOS app built with Swift, SwiftUI and AppKit, with no third-party dependencies.
+
+### Why Peggy?
+
+A workshop **pegboard** keeps your favorite tools within reach. A **peg** gives each one a home. Add a little *-y* and you get **Peggy**. We call the tools *Pegs* and the shortcuts to your favorite apps *Hooks*.
 
 <div align="center">
   <table>
@@ -32,6 +36,26 @@
     </tr>
   </table>
 </div>
+
+## 🎬 Peggy in action
+
+### Point out an error
+
+Press ⌃⌥S to select an area. Add a rectangle, arrow or mosaic and press Return to copy. For a long log, choose scrolling capture and scroll down. Done copies the full image. Edit opens it for annotation.
+
+<p align="center"><img src="assets/screenshot.gif" width="828" alt="Highlighting an API error with a box, an arrow, text and a mosaic" /></p>
+
+### Compare two screenshots
+
+Keep the overview on the left and zoom into a detail on the right. Connect them with an arrow, then copy the visible area or export the whole canvas, including content offscreen.
+
+<p align="center"><img src="assets/board.gif" width="980" alt="Zooming into one card and connecting details across two cards" /></p>
+
+### Find a query you copied earlier
+
+Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview and Return to confirm. The default action copies the entry to your clipboard.
+
+<p align="center"><img src="assets/clipboard.gif" width="680" alt="Filtering clipboard history by SELECT and previewing a SQL query" /></p>
 
 ## ✨ Highlights
 
@@ -64,15 +88,19 @@
 
 Download the latest `Peggy-x.x.x-universal.dmg` (Apple Silicon & Intel, requires **macOS 14.0+**) from [Releases](https://github.com/ZhangChen0302/Peggy/releases), open the DMG, and drag **Peggy.app** into **Applications**.
 
-> **Gatekeeper warning on first launch?**
-> Because open-source builds are currently unsigned/unnotarized with Apple Developer ID, macOS may flag the app on first launch. After moving it to `/Applications`, clear the quarantine flag once:
-> ```bash
-> xattr -cr /Applications/Peggy.app
-> ```
+Download the matching .sha256 file alongside the DMG. In the download directory, verify both files before installing (example for beta.2).
+
+```bash
+shasum -a 256 -c Peggy-0.1.0-beta.2-universal.dmg.sha256
+```
+
+The build is ad-hoc signed and has not been notarized by Apple. Stop if verification fails or macOS reports damage. For an unidentified developer warning, see [Apple’s guidance](https://support.apple.com/en-us/102445).
+
+**Upgrading** — Quit Peggy before replacing beta.1. Older local development builds use a separate identifier. To switch to the public build, export your configuration under Settings → Data Management first. Import it after switching to restore layout and shortcuts. Credentials and privacy preferences are excluded. Run only one copy at a time.
 
 ### Build from Source
 
-Requires **macOS 14+** and Xcode command-line tools (Swift 5.10+):
+Requires **macOS 14+** and Xcode 16+ (Swift 6, macOS 15 SDK or later):
 
 ```bash
 git clone https://github.com/ZhangChen0302/Peggy.git
