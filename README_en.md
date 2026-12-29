@@ -97,8 +97,11 @@ Use ⌘F for case-insensitive field search or enter a path such as `$.items[0]`,
 
 Filter active items with `$.items[?(@.price >= 10 && @.active == true)].name`. Use `$.items[1:5:2]` for indices 1 and 3, `$.items[-3:]` for the last three, or `$.items[::-1]` to reverse the array.
 
-Generate a mind map of the current tab. Choose a depth and a light or dark theme, then copy or save the PNG. Long labels are shortened and large trees may be folded. Check for sensitive values before sharing.
+Open the interactive mind map for the current tab. Zoom at the pointer with the wheel or a pinch, drag to pan, click the percentage to reset to 100%, or fit the map to the window. Use ± to toggle a branch or choose a depth for the whole map. Click a node to copy its JSONPath and use the footer to copy its JSON value. Press Esc to return.
 
+PNG export includes all expanded branches, even outside the viewport. Long labels are shortened. Up to 500 nodes can be displayed at once. Collapse branches if the export is too large. Check for sensitive values before sharing.
+
+<p align="center"><img src="assets/json-map.png" width="850" alt="Interactive JSON mind map" /></p>
 <p align="center"><img src="assets/json-card.png" width="460" alt="JSON mind map" /></p>
 
 ### Compare two texts (development build)

@@ -1,0 +1,251 @@
+import SwiftUI
+import PeggyCore
+
+@MainActor final class JSONMapSession: ObservableObject {
+    let tree: JSONTree
+    @Published private(set) var layout: JSONMindMap
+    @Published var selected: Int?
+    @Published var scale: CGFloat = 1
+    @Published var offset = CGPoint.zero
+    @Published var message = ""
+    private(set) var folded: Set<Int>
+    private(set) var dark: Bool
+    private(set) var fitting = true
+    var viewport = CGSize.zero
+
+    private static func folds(_ tree: JSONTree, _ level: Int) -> Set<Int> {
+        guard level > 0 else { return [] }
+        return Set(tree.nodes.lazy.filter { $0.depth == level && !$0.children.isEmpty }.map(\.id))
+    }
+
+    init?(_ tree: JSONTree, dark: Bool) {
+        self.tree = tree
+        self.dark = dark
+        for level in [0,3,2,1] {
+            let folds = Self.folds(tree, level)
+            if let map = JSONMindMap.layout(tree, dark: dark, folded: folds) {
+                layout = map
+                folded = folds
+                if level > 0 { message = "节点较多，已折叠至第 \(level) 层" }
+                return
+            }
+        }
+        return nil
+    }
+
+    func fit() {
+        fitting = true
+        offset = .zero
+        scale = min(1, viewport.width/layout.size.width, viewport.height/layout.size.height)
+    }
+
+    func zoom(_ factor: CGFloat, around anchor: CGPoint = .zero) {
+        fitting = false
+        let next = min(5, max(min(0.1, viewport.width/layout.size.width, viewport.height/layout.size.height), scale*factor))
+        offset = CGPoint(x: anchor.x + (offset.x-anchor.x)*next/scale, y: anchor.y + (offset.y-anchor.y)*next/scale)
+        scale = next
+    }
+
+    func pan(_ delta: CGPoint) {
+        fitting = false
+        offset = CGPoint(x: offset.x+delta.x, y: offset.y+delta.y)
+    }
+
+    func depth(_ level: Int) {
+        guard rebuild(Self.folds(tree, level)) else { return }
+        selected = nil
+        fit()
+    }
+
+    func theme(_ dark: Bool) {
+        self.dark = dark
+        _ = rebuild(folded)
+    }
+
+    private func rebuild(_ folds: Set<Int>) -> Bool {
+        guard let next = JSONMindMap.layout(tree, dark: dark, folded: folds) else {
+            message = "最多显示 500 个节点，请先折叠其他分支"
+            return false
+        }
+        layout = next
+        folded = folds
+        message = ""
+        return true
+    }
+
+    func toggle(_ card: JSONMindMap.Card) {
+        let old = layout.size
+        guard card.toggle != nil, rebuild(folded.symmetricDifference([card.id])),
+              let updated = layout.cards.first(where: { $0.id == card.id }) else { return }
+        selected = card.id
+        // Keep the disclosure button under the pointer as siblings reflow.
+        pan(CGPoint(x: (card.frame.maxX-updated.frame.maxX+(layout.size.width-old.width)/2)*scale,
+                    y: (card.frame.midY-updated.frame.midY+(layout.size.height-old.height)/2)*scale))
+    }
+}
+
+@MainActor final class JSONMapView: NSView {
+    let session: JSONMapSession
+    let page: JSONPage
+    var board = NSPasteboard.general
+    private var start: CGPoint?
+    private var last: CGPoint?
+    override var isFlipped: Bool { true }
+    override var acceptsFirstResponder: Bool { true }
+
+    init(_ page: JSONPage, _ session: JSONMapSession) {
+        self.page = page
+        self.session = session
+        super.init(frame: .zero)
+        clipsToBounds = true
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        super.setFrameSize(newSize)
+        guard newSize.width > 0, newSize.height > 0 else { return }
+        session.viewport = newSize
+        if session.fitting {
+            DispatchQueue.main.async { [weak self] in
+                if let self, self.session.fitting { self.session.fit() }
+            }
+        }
+    }
+
+    var origin: CGPoint {
+        CGPoint(x: bounds.midX + session.offset.x - session.layout.size.width*session.scale/2,
+                y: bounds.midY + session.offset.y - session.layout.size.height*session.scale/2)
+    }
+
+    func local(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: (point.x-origin.x)/session.scale, y: (point.y-origin.y)/session.scale)
+    }
+
+    func screenRect(_ rect: CGRect) -> CGRect {
+        CGRect(x: origin.x+rect.minX*session.scale, y: origin.y+rect.minY*session.scale,
+               width: rect.width*session.scale, height: rect.height*session.scale)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        bounds.clip()
+        session.layout.paper.setFill()
+        dirtyRect.fill()
+        guard let ctx = NSGraphicsContext.current?.cgContext else { return }
+        ctx.saveGState()
+        defer { ctx.restoreGState() }
+        ctx.translateBy(x: origin.x, y: origin.y)
+        ctx.scaleBy(x: session.scale, y: session.scale)
+        let visible = CGRect(origin: local(.zero), size: CGSize(width: bounds.width/session.scale, height: bounds.height/session.scale))
+        session.layout.draw(interactive: true, selected: session.selected, visible: visible)
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(bounds, cursor: .openHand)
+        for card in session.layout.cards {
+            let region = screenRect(card.frame.insetBy(dx: -10, dy: 0)).intersection(bounds)
+            if !region.isNull { addCursorRect(region, cursor: .pointingHand) }
+        }
+    }
+
+    private func point(_ event: NSEvent) -> CGPoint { convert(event.locationInWindow, from: nil) }
+    private func zoom(_ factor: CGFloat, _ event: NSEvent) {
+        let p = point(event)
+        session.zoom(factor, around: CGPoint(x: p.x-bounds.midX, y: p.y-bounds.midY))
+    }
+
+    override func magnify(with event: NSEvent) { zoom(1+event.magnification, event) }
+    override func scrollWheel(with event: NSEvent) {
+        zoom(exp(event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.008 : 0.12)), event)
+    }
+    override func mouseDown(with event: NSEvent) {
+        window?.makeFirstResponder(self)
+        start = point(event)
+        last = nil
+    }
+    override func mouseDragged(with event: NSEvent) {
+        guard let previous = last ?? start else { return }
+        let p = point(event)
+        let delta = CGPoint(x: p.x-previous.x, y: p.y-previous.y)
+        guard last != nil || hypot(delta.x, delta.y) > 3 else { return }
+        NSCursor.closedHand.set()
+        session.pan(delta)
+        last = p
+    }
+    override func mouseUp(with event: NSEvent) {
+        defer { start = nil; last = nil; window?.invalidateCursorRects(for: self) }
+        guard start != nil, last == nil else { return }
+        let p = local(point(event))
+        page.notice = ""
+        session.message = ""
+        for card in session.layout.cards {
+            if card.toggle != nil && card.handle.insetBy(dx: -3, dy: -3).contains(p) {
+                session.toggle(card)
+                return
+            }
+            if card.frame.contains(p) {
+                session.selected = card.id
+                page.copy(session.tree.nodes[card.id].path, to: board)
+                return
+            }
+        }
+        session.selected = nil
+    }
+}
+
+private struct MapSurface: NSViewRepresentable {
+    let page: JSONPage
+    @ObservedObject var session: JSONMapSession
+    func makeNSView(context: Context) -> JSONMapView { JSONMapView(page, session) }
+    func updateNSView(_ view: JSONMapView, context: Context) {
+        view.needsDisplay = true
+        view.window?.invalidateCursorRects(for: view)
+    }
+}
+
+struct JSONMapPanel: View {
+    @ObservedObject var page: JSONPage
+    @ObservedObject var session: JSONMapSession
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
+                Button { page.map = nil; page.notice = "" } label: { Label("返回", systemImage: "chevron.left") }
+                    .keyboardShortcut(.cancelAction)
+                Menu("层级") {
+                    Button("全部展开") { session.depth(0) }
+                    ForEach(1...3, id: \.self) { level in
+                        Button("展开到第 \(level) 层") { session.depth(level) }
+                    }
+                }.fixedSize()
+                Button { page.dark.toggle(); session.theme(page.dark) } label: {
+                    Image(systemName: page.dark ? "sun.max" : "moon")
+                }.actionHint("切换深浅主题")
+                Spacer()
+                Button { session.zoom(1/1.25) } label: { Image(systemName: "minus") }.actionHint("缩小")
+                Button("\(Int((session.scale*100).rounded()))%") { session.zoom(1/session.scale) }
+                    .monospacedDigit().frame(width: 58).actionHint("恢复 100%")
+                Button { session.zoom(1.25) } label: { Image(systemName: "plus") }.actionHint("放大")
+                Button("适应窗口") { session.fit() }
+                Spacer()
+                Button("保存 PNG…") { session.message = ""; page.save() }
+                Button("复制脑图") { session.message = ""; page.copyImage() }.buttonStyle(.borderedProminent)
+            }.padding(.horizontal, 12).frame(height: 46)
+            Divider()
+            MapSurface(page: page, session: session).frame(maxWidth: .infinity, maxHeight: .infinity)
+            Divider()
+            HStack {
+                if let id = session.selected {
+                    Text(session.tree.nodes[id].path).font(.system(.caption, design: .monospaced))
+                        .lineLimit(1).truncationMode(.middle)
+                    Button("复制路径") { page.copy(session.tree.nodes[id].path) }
+                    Button("复制值") { page.copy(session.tree.value(id)) }
+                } else {
+                    Text("滚轮或捏合缩放 · 拖动画布 · 点 ± 收放分支 · 点击节点复制路径")
+                }
+                Spacer()
+                Text(session.message.isEmpty ? page.notice : session.message).foregroundStyle(.secondary)
+                Text("\(session.layout.cards.count) 个节点").foregroundStyle(.secondary)
+            }.font(.caption).padding(.horizontal, 14).frame(height: 38)
+        }
+    }
+}

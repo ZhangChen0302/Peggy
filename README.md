@@ -111,13 +111,16 @@
 | `$.items[1:5:2]` | 下标 1 和 3 的商品 |
 | `$.items[-3:]` / `$.items[::-1]` | 最后三项 / 倒序排列 |
 
-「生成脑图」按当前标签的完整 JSON 绘制彩色分支。对象显示字段数，数组显示长度和下标。预览可切换深浅主题、展开层级和显示比例，再复制或保存 PNG。长文本会省略，大图可能自动折叠。分享前请检查敏感字段。
+点击「交互脑图」查看当前标签的完整 JSON。滚轮或捏合围绕指针缩放，拖动画布平移。点击倍率恢复 100%，「适应窗口」回到全图。点节点右侧的 ± 收放单个分支，也可以从「层级」批量展开。点击节点会将 JSONPath 写入剪贴板，底栏可复制该节点的 JSON 值。按 Esc 返回。
+
+复制脑图或保存 PNG 会导出当前展开的全部分支，包括视野外的节点。长文本会省略。画布最多同时展示 500 个节点，导出过大时可先折叠分支。分享前请检查敏感字段。
 
 处理过程在本机完成，关闭窗口保留标签，退出 Peggy 后清空。输入上限为 2 MB，树形索引最多 5 万节点、200 层，超长内容请分段处理。
 
 <p align="center"><img src="assets/json-tool.png" width="850" alt="Peggy JSON" /></p>
 <p align="center"><img src="assets/json-tree.png" width="850" alt="Peggy JSON tree" /></p>
 
+<p align="center"><img src="assets/json-map.png" width="850" alt="Interactive JSON mind map" /></p>
 <p align="center"><img src="assets/json-card.png" width="460" alt="JSON mind map" /></p>
 
 ### 文本对比（开发版）

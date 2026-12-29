@@ -47,17 +47,65 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
             page.dark = dark
             page.render()
             await wait(300)
-            guard let image = page.picture, let data = image.shotPNG else { exit(4) }
+            guard let image = page.map?.layout.image(), let data = image.shotPNG else { exit(4) }
             try! data.write(to: URL(fileURLWithPath: ".build/json-card-\(dark).png"))
             check(image.width >= 1000 && image.height > 400, "render JSON mind map")
             page.copyImage(to: board)
             check(board.data(forType: .png) == data, "copy PNG")
             await wait(350)
         }
-        let folded = JSONMindMap.image(page.tree!, dark: false, depth: 1)
+        func canvasIn(_ root: NSView) -> JSONMapView? {
+            if let canvas = root as? JSONMapView { return canvas }
+            for child in root.subviews { if let found = canvasIn(child) { return found } }
+            return nil
+        }
+        guard let canvas = canvasIn(view), let session = page.map else { exit(5) }
+        canvas.board = board
+        check(canvas.session === session && canvas.bounds.width > 600 && session.scale > 0, "interactive map fills editor")
+        func mouse(_ type: NSEvent.EventType, _ point: CGPoint) {
+            let event = NSEvent.mouseEvent(with: type, location: canvas.convert(point, to: nil), modifierFlags: [],
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+            switch type {
+            case .leftMouseDown: canvas.mouseDown(with: event)
+            case .leftMouseDragged: canvas.mouseDragged(with: event)
+            default: canvas.mouseUp(with: event)
+            }
+        }
+        func click(_ p: CGPoint) { mouse(.leftMouseDown, p); mouse(.leftMouseUp, p) }
+        let anchor = CGPoint(x: canvas.bounds.midX+60, y: canvas.bounds.midY+20)
+        let before = canvas.local(anchor)
+        session.zoom(1.4, around: CGPoint(x: 60, y: 20))
+        let after = canvas.local(anchor)
+        check(hypot(before.x-after.x,before.y-after.y) < 0.01, "zoom anchored to pointer")
+        let count = board.changeCount
+        mouse(.leftMouseDown, anchor)
+        mouse(.leftMouseDragged, CGPoint(x: anchor.x+32, y: anchor.y+12))
+        mouse(.leftMouseUp, anchor)
+        check(board.changeCount == count && abs(session.offset.x-8) < 0.01, "drag without clipboard changes")
+        session.fit()
+        func toolsHandle() -> CGPoint {
+            let tools = session.layout.cards.first { session.tree.nodes[$0.id].key == "tools" }!
+            let r = canvas.screenRect(tools.handle)
+            return CGPoint(x: r.midX, y: r.midY)
+        }
+        let handle = toolsHandle()
+        click(handle)
+        check(session.layout.cards.count == 9 && abs(toolsHandle().y-handle.y) < 0.01, "collapse branch in place")
+        click(handle)
+        check(session.layout.cards.count == 12, "reopen branch")
+        let leaf = session.layout.cards.first { session.tree.nodes[$0.id].path == "$.tools[1]" }!
+        let rect = canvas.screenRect(leaf.frame)
+        click(CGPoint(x: rect.midX, y: rect.midY))
+        check(board.string(forType: .string) == "$.tools[1]", "click copies full JSONPath")
+        check(session.layout.image()?.shotPNG == (try? Data(contentsOf: URL(fileURLWithPath: ".build/json-card-false.png"))), "export ignores viewport and handles")
+        await wait(250)
+        captureJSON("json-map")
+        page.map?.depth(1)
+        let folded = page.map?.layout.image()
+        page.map = nil
         check((folded?.width ?? 0) < 1000 && folded != nil, "fold mind map branches")
         let huge = try! JSONTree("[" + Array(repeating: "1", count: 501).joined(separator: ",") + "]")
-        check(JSONMindMap.image(huge, dark: true) == nil, "oversize map fails without clipping")
+        check(JSONMapSession(huge, dark: true) == nil, "oversize map fails without clipping")
         let formatted = page.source
         page.refresh(.escape)
         await wait(300)

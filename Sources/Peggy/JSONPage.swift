@@ -32,8 +32,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     @Published var quotes = true
     @Published var busy = false
     @Published var dark = false
-    @Published var mapDepth = 0
-    @Published var picture: CGImage?
+    @Published var map: JSONMapSession?
     private var work: Task<Void,Never>?
     private var searchWork: Task<Void,Never>?
 
@@ -98,7 +97,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
         work?.cancel()
         searchWork?.cancel()
         busy = false
-        picture = nil
+        map = nil
     }
 
     func refresh(_ operation: JSONOperation? = nil) {
@@ -175,17 +174,8 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
 
     func render() {
         guard let tree else { return }
-        let levels = mapDepth == 0 ? [0, 3, 2, 1] : Array((1...mapDepth).reversed())
-        for level in levels {
-            if let image = JSONMindMap.image(tree, dark: dark, depth: level) {
-                picture = image
-                notice = level == mapDepth ? "长文本以省略号显示" : "脑图过大，已折叠到第 \(level) 层"
-                mapDepth = level
-                return
-            }
-        }
-        picture = nil
-        notice = "脑图过大，请提取部分 JSON 后重试"
+        map = JSONMapSession(tree, dark: dark)
+        notice = map == nil ? "脑图过大，请提取部分 JSON 后重试" : ""
     }
 
     func copy(_ value: String, to board: NSPasteboard = .general) {
@@ -194,12 +184,12 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     }
 
     func copyImage(to board: NSPasteboard = .general) {
-        guard let picture else { return }
-        if Screenshot.copy(picture, to: board) { self.picture = nil; notice = "图片已复制" }
+        guard let picture = map?.layout.image() else { notice = "图片过大，请先折叠部分分支"; return }
+        if Screenshot.copy(picture, to: board) { notice = "图片已复制" }
         else { notice = "复制失败" }
     }
     func save() {
-        guard let picture else { return }
+        guard let picture = map?.layout.image() else { notice = "图片过大，请先折叠部分分支"; return }
         let dialog = NSSavePanel()
         dialog.allowedContentTypes = [.png]
         dialog.nameFieldStringValue = "JSON 脑图.png"
@@ -207,7 +197,6 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
         do {
             guard let png = picture.shotPNG else { throw CocoaError(.fileWriteUnknown) }
             try png.write(to: url, options: .atomic)
-            self.picture = nil
             notice = "已保存 PNG"
         } catch { notice = "保存失败，请检查目录权限" }
     }

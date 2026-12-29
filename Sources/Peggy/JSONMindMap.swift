@@ -1,8 +1,15 @@
 import AppKit
 import PeggyCore
 
-@MainActor enum JSONMindMap {
-    private struct Card {
+@MainActor struct JSONMindMap {
+    let cards: [Card]
+    let paper: NSColor
+    let size: CGSize
+
+    struct Card {
+        let id: Int
+        let toggle: String?
+        var handle: CGRect { CGRect(x: frame.maxX - 10, y: frame.midY - 10, width: 20, height: 20) }
         let parent: Int?
         let level: Int
         let tint: NSColor
@@ -11,7 +18,7 @@ import PeggyCore
         var frame: CGRect
     }
 
-    static func image(_ tree: JSONTree, dark: Bool, depth: Int = 0) -> CGImage? {
+    static func layout(_ tree: JSONTree, dark: Bool, folded: Set<Int>) -> JSONMindMap? {
         func color(_ rgb: Int) -> NSColor {
             NSColor(srgbRed: CGFloat(rgb >> 16)/255, green: CGFloat(rgb >> 8 & 255)/255,
                     blue: CGFloat(rgb & 255)/255, alpha: 1)
@@ -45,10 +52,10 @@ import PeggyCore
             if widths.count == node.depth { widths.append(0) }
             widths[node.depth] = max(widths[node.depth], width)
             let index = cards.count
-            cards.append(Card(parent: parent, level: node.depth, tint: tint, title: title, detail: detail,
+            cards.append(Card(id: id, toggle: count == 0 ? nil : folded.contains(id) ? "+" : "−", parent: parent, level: node.depth, tint: tint, title: title, detail: detail,
                               frame: CGRect(x: 0, y: 0, width: width, height: root ? 68 : 56)))
             let center: CGFloat
-            if count == 0 || node.depth == depth && depth > 0 {
+            if count == 0 || folded.contains(id) {
                 center = cursor + 34
                 cursor += 76
             } else {
@@ -71,6 +78,11 @@ import PeggyCore
             x += width + 72
         }
         let w = Int(x), h = Int(cursor + 20)
+        return JSONMindMap(cards: cards, paper: paper, size: CGSize(width: w, height: h))
+    }
+
+    func image() -> CGImage? {
+        let w = Int(size.width), h = Int(size.height)
         guard w <= 8192, h <= 8192, w*h <= 6_000_000,
               let ctx = CGContext(data: nil, width: 2*w, height: 2*h, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
@@ -81,10 +93,16 @@ import PeggyCore
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
         paper.setFill()
-        CGRect(x: 0, y: 0, width: w, height: h).fill()
+        CGRect(origin: .zero, size: size).fill()
+        draw()
+        return ctx.makeImage()
+    }
+
+    func draw(interactive: Bool = false, selected: Int? = nil, visible: CGRect = .infinite) {
         for card in cards {
             guard let parent = card.parent else { continue }
             let a = cards[parent].frame, b = card.frame
+            guard visible.intersects(a.union(b)) else { continue }
             let mid = (a.maxX + b.minX)/2
             let edge = NSBezierPath()
             edge.move(to: CGPoint(x: a.maxX, y: a.midY))
@@ -96,11 +114,15 @@ import PeggyCore
         }
         for card in cards {
             let r = card.frame
+            guard visible.intersects(r.insetBy(dx: -12, dy: -4)) else { continue }
             let path = NSBezierPath(roundedRect: r, xRadius: 12, yRadius: 12)
             let root = card.parent == nil
             (root ? card.tint : card.tint.withAlphaComponent(0.09)).setFill()
             path.fill()
-            card.tint.withAlphaComponent(0.42).setStroke()
+            if card.id == selected {
+                path.lineWidth = 3
+                card.tint.setStroke()
+            } else { card.tint.withAlphaComponent(0.42).setStroke() }
             path.stroke()
             if !root {
                 card.tint.setFill()
@@ -108,7 +130,15 @@ import PeggyCore
             }
             card.title.draw(in: CGRect(x: r.minX+16, y: r.midY-(root ? 24 : 20), width: r.width-31, height: 24))
             card.detail.draw(in: CGRect(x: r.minX+16, y: r.midY+3, width: r.width-31, height: 20))
+            if interactive, let toggle = card.toggle {
+                let ring = NSBezierPath(ovalIn: card.handle)
+                paper.setFill()
+                ring.fill()
+                card.tint.setStroke()
+                ring.stroke()
+                let sign = NSAttributedString(string: toggle, attributes: [.font: NSFont.systemFont(ofSize: 15, weight: .semibold), .foregroundColor: card.tint])
+                sign.draw(at: CGPoint(x: card.handle.midX - sign.size().width/2, y: r.midY - sign.size().height/2))
+            }
         }
-        return ctx.makeImage()
     }
 }
