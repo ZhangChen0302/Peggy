@@ -52,7 +52,8 @@ extension Hooks {
     func dropText(_ parts: [String], on hook: Hook) -> Bool {
         let text = parts.joined(separator: "\n")
         guard allows(hook.id), !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return false }
-        if hook == .scratch { send(text, to: .draft, from: "拖放") }
+        if hook == .diff { send(text, to: .compare, from: "拖放") }
+        else if hook == .scratch { send(text, to: .draft, from: "拖放") }
         else if hook.isTranslation { send(text, to: .translate, from: "拖放") }
         else { return false }
         return true
@@ -76,7 +77,7 @@ struct HookDrop: ViewModifier {
             tile.dropDestination(for: DroppedImage.self) { items, _ in
                 hooks.dropImages(items, on: hook)
             } isTargeted: { targeted = $0 }
-        } else if hook == .scratch || hook.isTranslation {
+        } else if hook == .scratch || hook == .diff || hook.isTranslation {
             tile.dropDestination(for: String.self) { parts, _ in
                 hooks.dropText(parts, on: hook)
             } isTargeted: { targeted = $0 }

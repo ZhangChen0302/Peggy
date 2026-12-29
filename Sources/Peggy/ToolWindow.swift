@@ -8,7 +8,7 @@ extension NSScreen {
 }
 
 enum ToolKind: String {
-    case board, scratch, shelf, colors, qr, ocr, settings, translationSettings, preview, longShot
+    case board, diff, scratch, shelf, colors, qr, ocr, settings, translationSettings, preview, longShot
 }
 
 @MainActor

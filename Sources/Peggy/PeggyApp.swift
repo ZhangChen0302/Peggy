@@ -336,6 +336,7 @@ final class PeggyApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
     }
 
     @objc private func openQR() { hooks.launch(.qr) }
+    @objc private func openDiff() { hooks.launch(.diff) }
     @objc private func openScratch() { hooks.scratch.open() }
     @objc private func openShelf() { hooks.shelf.open() }
     @objc private func takeColor() { hooks.screenshot.start(.pickColor) }
@@ -410,6 +411,7 @@ final class PeggyApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         if hooks.enabled(.qr) {
             _ = add("二维码…", #selector(openQR))
         }
+        if hooks.enabled(.diff) { _ = add("文本对比…", #selector(openDiff)) }
         if hooks.enabled(.scratch) {
             _ = add("草稿纸…", #selector(openScratch))
         }

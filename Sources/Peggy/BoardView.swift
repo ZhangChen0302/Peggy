@@ -21,6 +21,7 @@ struct Hook: Identifiable, Equatable {
     var isTranslation: Bool { self == .translate || self == .typeTranslation }
     var toolSymbol: String? {
         if self == .qr { return "qrcode" }
+        if self == .diff { return "rectangle.split.2x1" }
         if self == .scratch { return "square.and.pencil" }
         if self == .awake { return "cup.and.saucer" }
         if self == .shelf { return "tray.full" }
@@ -30,6 +31,7 @@ struct Hook: Identifiable, Equatable {
     }
     static let todo = Hook(id: "todo", name: "待办", symbol: "checklist")
     static let qr = Hook(id: "qr", name: "二维码", symbol: "qrcode")
+    static let diff = Hook(id: "diff", name: "文本对比", symbol: "rectangle.split.2x1")
     static let scratch = Hook(id: "scratch", name: "草稿纸", symbol: "square.and.pencil")
     static let awake = Hook(id: "awake", name: "防休眠", symbol: "cup.and.saucer")
     static let shelf = Hook(id: "shelf", name: "文件中转", symbol: "tray.full")
@@ -94,6 +96,7 @@ struct Hook: Identifiable, Equatable {
         if key == typeTranslation.id { return .typeTranslation }
         if key == "canvas" { return .canvas }
         if key == "qr" { return .qr }
+        if key == "diff" { return .diff }
         if key == "scratch" { return .scratch }
         if key == "awake" { return .awake }
         if key == "shelf" { return .shelf }
@@ -124,7 +127,12 @@ final class Hooks: ObservableObject {
         guard enabled(.shelf) else { managePegs(); return }
         shelf.receive(values)
     }
-    lazy var scratch = Scratchpad()
+    lazy var diff = DiffWindow()
+    lazy var scratch: Scratchpad = {
+        let pad = Scratchpad()
+        pad.compare = { [weak self] text in self?.send(text, to: .compare, from: "草稿纸") }
+        return pad
+    }()
     lazy var awake = Awake(defaults)
     lazy var shelf = FileShelf(defaults)
     lazy var translator = Translator(defaults: defaults) { [weak self] in self?.history.store }
@@ -258,6 +266,7 @@ final class Hooks: ObservableObject {
     func launch(_ hook: Hook) {
         guard allows(hook.id) else { return }
         if hook == .qr { screenshot.qr.open(); return }
+        if hook == .diff { diff.open(); return }
         if hook == .scratch { scratch.open(); return }
         if hook == .awake { awake.toggle(); return }
         if hook == .shelf { shelf.open(); return }

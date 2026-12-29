@@ -252,7 +252,7 @@ struct BoardGrid: View {
             .gesture(drag(index))
             .actionHint(layout.owner(at: index) == nil ? "点击添加挂件" : "点击选中，拖动换位")
             .dropDestination(for: String.self) { ids, _ in
-                guard layout.owner(at: index) == nil, let id = ids.first, (id.hasPrefix("action:") || id == "qr" || id == "scratch" || id == "awake" || id == "shelf" || id == "todo" || id == Hook.translate.id || id == Hook.typeTranslation.id || id == "canvas" || id == "clipboard" || ShotAction(rawValue: id) != nil),
+                guard layout.owner(at: index) == nil, let id = ids.first, (id.hasPrefix("action:") || id == "qr" || id == "diff" || id == "scratch" || id == "awake" || id == "shelf" || id == "todo" || id == Hook.translate.id || id == Hook.typeTranslation.id || id == "canvas" || id == "clipboard" || ShotAction(rawValue: id) != nil),
                       let hook = Hook.restore(id), hook.id == id else { return false }
                 editor.addHook(hook, at: index)
                 return true

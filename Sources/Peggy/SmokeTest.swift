@@ -24,6 +24,39 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         }
     }
     guard let first = drawers.first else { exit(2) }
+    if ProcessInfo.processInfo.arguments.contains("--diff-only") {
+        let model = hooks.diff
+        check(Hook.restore("diff") == .diff && Peg.owner("diff") == .diff, "diff registration")
+        hooks.launch(.diff)
+        await wait(250)
+        guard let window = model.panel, let content = window.contentView else { exit(2) }
+        check(window.isVisible && window.toolAccessory != nil, "diff window opens")
+        let old = "server:\n  host: localhost\n  port: 8080\n  debug: true\n  trace: true\n\nclient:\n  timeout: 3000\n  retries: 2\n  mode: safe"
+        let new = "server:\n  host: localhost\n  port: 8090\n  debug: false\n\nclient:\n  timeout: 5000\n  retries: 2\n  mode: safe\n  cache: true"
+        hooks.scratch.create(text: old)
+        hooks.scratch.sendToDiff()
+        check(model.left == old && model.right.isEmpty, "scratch sends original")
+        hooks.send(new, to: .compare, from: "剪贴板")
+        await wait(500)
+        check(model.result?.groups.count == 3 && model.result?.modified == 3, "auto compare in same window")
+        guard let rep = content.bitmapImageRepForCachingDisplay(in: content.bounds) else { exit(3) }
+        content.cacheDisplay(in: content.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/diff-view.png"))
+        check(hooks.dropText(["third"], on: .diff) && model.pending == "third" && model.right == new, "protect both sides on drop")
+        model.pending = nil
+        model.edit()
+        model.compare()
+        model.edit()
+        await wait(100)
+        check(model.result == nil && !model.busy, "cancel outdated result")
+        window.close()
+        hooks.launch(.diff)
+        check(model.left == old && model.right == new && model.panel !== window, "reopen keeps session")
+        hooks.setEnabled(.diff, false)
+        hooks.launch(.diff)
+        check(model.panel == nil, "disabled blocks launch")
+        exit(0)
+    }
     if ProcessInfo.processInfo.arguments.contains("--layout-only") {
         first.show()
         first.setPinned(true)

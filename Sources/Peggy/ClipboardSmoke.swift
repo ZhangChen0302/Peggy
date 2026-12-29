@@ -158,7 +158,11 @@ func checkClipboard(_ drawer: Drawer, hooks: Hooks) async {
     await wait(400)
     capture(history.panel, "clipboard-settings")
     guard let clip = history.panel, let content = clip.contentView else { exit(3) }
-    clip.center()
+    // NSWindow.center() positions above the midpoint. Leave room for the
+    // three upward drags and two resizes so AppKit need not clamp the frame.
+    guard let area = clip.screen?.visibleFrame else { exit(3) }
+    clip.setFrameOrigin(CGPoint(x: (area.midX - clip.frame.width / 2).rounded(),
+                                y: (area.midY - clip.frame.height / 2).rounded()))
     var y: CGFloat { clip.frame.height - 31 }
     func handle(_ x: CGFloat) -> PanelDragArea.Handle? {
         content.hitTest(CGPoint(x: x, y: y)) as? PanelDragArea.Handle

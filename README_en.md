@@ -63,7 +63,7 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 
 - **Edge-Triggered Pegboard & Quick Bar**: Dock to any screen edge with hover-to-open board, hover quick bar, or pinned quick bar modes — plus customizable global hotkeys.
 - **Flexible Grid Layout**: 4–8 column grid with per-widget resizing, multiple switchable board presets, and drag-and-drop hooks for apps, files, and folders.
-- **12 Built-in Pegs**: Screenshot & scrolling capture, visual board/collage, clipboard history, offline OCR, text translation, live screen ink, to-do list, file drop shelf, color sampler, scratchpad, QR tools, and keep-awake.
+- **13 Built-in Pegs**: Screenshot & scrolling capture, visual board/collage, clipboard history, offline OCR, text translation, live screen ink, to-do list, file drop shelf, color sampler, scratchpad, text diff, QR tools, and keep-awake.
 - **Cross-Peg Workflows & Drag-and-Drop**: Send captures directly to OCR, translation, pin-to-screen, drop shelf, or visual board; drag images or text straight onto peg tiles.
 - **Native, Lightweight & Privacy-First**: No accounts, no telemetry, no forced cloud sync. Clipboard history, OCR, to-do, and drop shelf stay strictly on your Mac.
 
@@ -80,9 +80,16 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 | **To-Do** | Customizable | Inline editing, natural-language reminders, quick-bar hover preview |
 | **Drop Shelf** | `⌃⌥F` | Batch collect files, folders, text, links, and images; drag out together or zip |
 | **Color Sampler** | `⌃⌥I` | Pixel-nudging eyedropper, continuous sampling, grouped palettes & CSS variable export |
+| **Text Diff** | Custom | Compare two texts locally with aligned lines, inline highlights and change navigation |
 | **Scratchpad** | `⌃⌥N` | Multi-page temporary notes, pin on top, JSON format/minify, timestamp converter |
 | **QR Code** | `⌃⌥Q` | Generate PNG QR codes and scan single or multiple codes via capture, paste, or drop |
 | **Keep Awake** | `⌃⌥K` | Prevent sleep on a timer with optional keep-display-awake mode |
+
+### Compare two texts (development build)
+
+Paste both versions and press ⌘Return. Alternatively, send two entries from clipboard history or the scratchpad’s text tools to compare automatically. Use ⌘G and ⇧⌘G to move between changes. Text stays in memory until Peggy quits.
+
+<p align="center"><img src="assets/text-diff.png" width="850" alt="Compare two configuration files with inline changes" /></p>
 
 ## 📦 Installation
 
