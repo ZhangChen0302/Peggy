@@ -2,7 +2,7 @@ import SwiftUI
 import PeggyCore
 
 enum Peg: String, CaseIterable, Identifiable {
-    case screenshot, liveInk, canvas, ocr, pickColor, clipboard, translation, todo, shelf, scratch, qr, awake, diff
+    case screenshot, liveInk, canvas, ocr, pickColor, clipboard, translation, todo, shelf, scratch, qr, awake, diff, json
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -45,6 +45,7 @@ enum Peg: String, CaseIterable, Identifiable {
         case .clipboard: "摘下仍可记录，停用暂停记录，启用恢复原策略"
         case .todo: "快速添加和管理清单，停用不取消已安排的提醒"
         case .shelf: "拖放暂存文件，支持多个托盘"
+        case .json: "实时格式化、压缩、转义和生成代码图片"
         case .diff: "左右对照两段文本，定位改动与增删"
         case .scratch: "多页临时草稿，退出 Peggy 后清空"
         case .qr: "生成二维码或识别图片和屏幕"
@@ -69,6 +70,7 @@ extension Hooks {
             case .awake: awake.stop()
             case .canvas: canvas.window?.close()
             case .shelf: shelf.closeWindows()
+            case .json: json.panel?.close()
             case .diff: diff.panel?.close()
             case .scratch: scratch.panel?.close()
             case .qr: screenshot.qr.panel?.close()

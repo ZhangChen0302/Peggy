@@ -17,10 +17,11 @@ enum ImageAction: String, CaseIterable {
 }
 
 enum TextAction: String, CaseIterable {
-    case translate = "送到翻译…", draft = "新建草稿", compare = "送到文本对比…", code = "生成二维码"
+    case translate = "送到翻译…", draft = "新建草稿", compare = "送到文本对比…", json = "送到 JSON 工具…", code = "生成二维码"
     var peg: Peg {
         switch self {
         case .translate: .translation
+        case .json: .json
         case .compare: .diff
         case .draft: .scratch
         case .code: .qr
@@ -36,6 +37,7 @@ extension Hooks {
         case .translate:
             translator.present(TextSelection(text: text, hint: "来自\(source)，确认服务后按回车翻译。", confirm: true),
                                at: NSEvent.mouseLocation)
+        case .json: json.open(text)
         case .compare: diff.open(text)
         case .draft:
             scratch.create(text: text)

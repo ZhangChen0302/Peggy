@@ -63,7 +63,7 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 
 - **Edge-Triggered Pegboard & Quick Bar**: Dock to any screen edge with hover-to-open board, hover quick bar, or pinned quick bar modes — plus customizable global hotkeys.
 - **Flexible Grid Layout**: 4–8 column grid with per-widget resizing, multiple switchable board presets, and drag-and-drop hooks for apps, files, and folders.
-- **13 Built-in Pegs**: Screenshot & scrolling capture, visual board/collage, clipboard history, offline OCR, text translation, live screen ink, to-do list, file drop shelf, color sampler, scratchpad, text diff, QR tools, and keep-awake.
+- **14 Built-in Pegs**: Screenshot & scrolling capture, visual board/collage, clipboard history, offline OCR, text translation, live screen ink, to-do list, file drop shelf, color sampler, scratchpad, JSON tools, text diff, QR tools, and keep-awake.
 - **Cross-Peg Workflows & Drag-and-Drop**: Send captures directly to OCR, translation, pin-to-screen, drop shelf, or visual board; drag images or text straight onto peg tiles.
 - **Native, Lightweight & Privacy-First**: No accounts, no telemetry, no forced cloud sync. Clipboard history, OCR, to-do, and drop shelf stay strictly on your Mac.
 
@@ -80,10 +80,17 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 | **To-Do** | Customizable | Inline editing, natural-language reminders, quick-bar hover preview |
 | **Drop Shelf** | `⌃⌥F` | Batch collect files, folders, text, links, and images; drag out together or zip |
 | **Color Sampler** | `⌃⌥I` | Pixel-nudging eyedropper, continuous sampling, grouped palettes & CSS variable export |
+| **JSON Tools** | Custom | Live formatting, minification, escaping, unescaping and PNG cards |
 | **Text Diff** | Custom | Compare two texts locally with aligned lines, inline highlights and change navigation |
 | **Scratchpad** | `⌃⌥N` | Multi-page temporary notes, pin on top, JSON format/minify, timestamp converter |
 | **QR Code** | `⌃⌥Q` | Generate PNG QR codes and scan single or multiple codes via capture, paste, or drop |
 | **Keep Awake** | `⌃⌥K` | Prevent sleep on a timer with optional keep-display-awake mode |
+
+### JSON tools (development build)
+
+Paste on the left, drop text on the tool, or send text from Scratchpad or clipboard history. The result updates locally. To read an escaped JSON payload, choose Unescape and use the result as input. Choose a dark or light card to copy or save as PNG. Check for secrets before sharing.
+
+<p align="center"><img src="assets/json-tool.png" width="850" alt="Peggy JSON" /></p>
 
 ### Compare two texts (development build)
 

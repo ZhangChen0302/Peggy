@@ -72,6 +72,8 @@ final class DraftPage: Identifiable {
 
 @MainActor
 final class Scratchpad: NSObject, ObservableObject, NSTextViewDelegate {
+    var json: (String) -> Void = { _ in }
+    func sendToJSON() { json((editor.string as NSString).substring(with: range)) }
     var compare: (String) -> Void = { _ in }
     func sendToDiff() { compare((editor.string as NSString).substring(with: range)) }
     private(set) var panel: NSPanel?
@@ -335,6 +337,7 @@ private struct DraftView: View {
                 Menu {
                     Button(pad.selected ? "对比选中文字…" : "对比全文…") { pad.sendToDiff() }
                     Divider()
+                    Button("送到 JSON 工具…") { pad.sendToJSON() }
                     Button("格式化 JSON") { pad.transform({ ScratchText.json($0, pretty: true) }, error: "请提供 JSON 对象或数组") }
                     Button("压缩 JSON") { pad.transform({ ScratchText.json($0, pretty: false) }, error: "请提供 JSON 对象或数组") }
                     Divider()

@@ -3,13 +3,24 @@ import Foundation
 public enum ScratchText {
     // Keep keys, escapes, duplicate fields and number literals exactly as written.
     public static func json(_ input: String, pretty: Bool) -> String? {
-        guard (try? JSONSerialization.jsonObject(with: Data(input.utf8))) != nil else { return nil }
+        try? format(input, pretty: pretty, indent: 2, fragments: false)
+    }
+
+    static func format(_ input: String, pretty: Bool, indent: Int, fragments: Bool) throws -> String {
+        do {
+            _ = try JSONSerialization.jsonObject(with: Data(input.utf8), options: fragments ? .fragmentsAllowed : [])
+        } catch {
+            let index = (error as NSError).userInfo["NSJSONSerializationErrorIndex"] as? Int
+            throw JSONToolError.invalid(index)
+        }
         var output = "", quoted = false, escaped = false, level = 0
         var last: Unicode.Scalar?
         func line() {
-            if pretty { output += "\n" + String(repeating: "  ", count: level) }
+            if pretty { output += "\n" + String(repeating: " ", count: indent * level) }
         }
-        for ch in input.unicodeScalars {
+        var extra = 0
+        for (position, ch) in input.unicodeScalars.enumerated() {
+            if position % 4096 == 0 { try Task.checkCancellation() }
             if quoted {
                 output.unicodeScalars.append(ch)
                 if escaped { escaped = false }
@@ -21,8 +32,15 @@ public enum ScratchText {
             if ch.properties.isWhitespace { continue }
             let closes = ch == "}" || ch == "]"
             let opens = last == "{" || last == "["
+            if closes && last == "," && fragments { throw JSONToolError.trailingComma }
             if closes { level = max(0, level - 1) }
-            if closes ? !opens : opens || last == "," { line() }
+            if closes ? !opens : opens || last == "," {
+                if pretty {
+                    extra += indent * level + 1
+                    guard extra <= 6_000_000 else { throw JSONToolError.tooLarge }
+                }
+                line()
+            }
             output.unicodeScalars.append(ch)
             if ch == ":" && pretty { output += " " }
             if ch == "{" || ch == "[" { level += 1 }

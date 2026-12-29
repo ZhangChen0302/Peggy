@@ -137,7 +137,7 @@ struct HookLibrary: View {
                                     .background(Color.tile.opacity(0.8), in: RoundedRectangle(cornerRadius: 11))
                             }.actionHint("添加" + Hook.canvas.name).draggable(Hook.canvas.id).disabled(placed || !hooks.enabled(.canvas))
                         }
-                        ForEach([[Hook.translate, Hook.typeTranslation], [.screenshot(.ocr), .screenshot(.ocrReview)], [.screenshot(.pickColor), .screenshot(.pickSeries)], [.shelf, .awake], [.scratch, .qr], [.screenshot(.liveInk), .diff]], id: \.first?.id) { pair in
+                        ForEach([[Hook.translate, Hook.typeTranslation], [.screenshot(.ocr), .screenshot(.ocrReview)], [.screenshot(.pickColor), .screenshot(.pickSeries)], [.shelf, .awake], [.scratch, .qr], [.screenshot(.liveInk), .diff], [.json]], id: \.first?.id) { pair in
                             HStack(spacing: 4) {
                                 ForEach(pair) { hook in
                                     let placed = editor.edit?.draft.slots.contains(hook) == true

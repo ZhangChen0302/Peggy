@@ -4,8 +4,8 @@ import PeggyCore
 
 @MainActor
 final class HotKeys: ObservableObject {
-    static let actions = ["board", "todo", "shelf", "awake", "scratch", "diff", "qr", "clipboard", "pasteNext"] + ShotAction.allCases.map(\.rawValue) + ["canvas", "translation", "inputTranslation"]
-    private static let names = ["diff": "打开文本对比", "ocr": "取字并复制", "ocrReview": "仅查看取字结果", "qr": "打开二维码", "scratch": "打开草稿纸", "awake": "切换防休眠", "canvas": "摊开画板", "board": "显示或收起洞洞板", "todo": "快速添加待办", "screenshot": "框选截图",
+    static let actions = ["board", "todo", "shelf", "awake", "scratch", "json", "diff", "qr", "clipboard", "pasteNext"] + ShotAction.allCases.map(\.rawValue) + ["canvas", "translation", "inputTranslation"]
+    private static let names = ["json": "打开 JSON 工具", "diff": "打开文本对比", "ocr": "取字并复制", "ocrReview": "仅查看取字结果", "qr": "打开二维码", "scratch": "打开草稿纸", "awake": "切换防休眠", "canvas": "摊开画板", "board": "显示或收起洞洞板", "todo": "快速添加待办", "screenshot": "框选截图",
                                 "clipboard": "打开剪贴板历史", "pasteNext": "队列粘贴下一条", "translation": "划词翻译", "inputTranslation": "输入翻译"]
     private static let signature: UInt32 = 0x50656779
     private var registrations: [String: (UInt32, EventHotKeyRef)] = [:]
@@ -177,6 +177,8 @@ final class HotKeys: ObservableObject {
             hooks.translator.start(input: action == "inputTranslation")
         } else if action == "qr" {
             hooks.launch(.qr)
+        } else if action == "json" {
+            hooks.launch(.json)
         } else if action == "diff" {
             hooks.launch(.diff)
         } else if action == "scratch" {
