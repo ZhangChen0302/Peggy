@@ -1,0 +1,10 @@
+.build/
+.swiftpm/
+.DS_Store
+xcuserdata/
+DerivedData/
+
+# Local design notes and prototypes (not published to GitHub)
+docs/
+gemini-code-*.html
+peggy_prototype.html
