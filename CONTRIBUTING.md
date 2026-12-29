@@ -1,6 +1,13 @@
 # Contributing to Peggy
 
-感谢你关注并参与 **Peggy** 的开发！
+感谢你关注并参与 **Peggy** 的开发！欢迎中文或英文反馈。修正文档、补充复现步骤和改进键盘操作都能帮到项目。
+
+## 从哪里开始
+
+1. [搜索已有反馈](https://github.com/ZhangChen0302/Peggy/issues?q=is%3Aissue)，包括已关闭的问题。遇到相同问题时，在原讨论下补充新信息。
+2. [选择反馈表单](https://github.com/ZhangChen0302/Peggy/issues/new/choose)。功能出错选「Bug 反馈」，已有功能用起来别扭选「体验改进」，新需求选「功能建议」。一次讨论一个问题。
+3. 首次参与可查看 [good first issue](https://github.com/ZhangChen0302/Peggy/labels/good%20first%20issue)。大改动请先对照[路线图](ROADMAP.md)，在 Issue 中讨论思路，避免重复劳动。小修正可直接提交 PR。
+4. 请遵守[社区行为准则](CODE_OF_CONDUCT.md)。漏洞按[安全指引](SECURITY.md)私下处理。公开示例请使用虚构数据，移除账号、密钥、内部域名和真实剪贴板内容。
 
 ## 环境要求
 
@@ -32,11 +39,17 @@ PEGGY_UNIVERSAL=1 ./scripts/package-dmg.sh
   - `feat: 支持自定义快捷栏图标间距`
   - `fix: 修复多屏切换时浮窗位置偏移`
   - `docs: 补充翻译接口配置说明`
-- 提交 PR 前请确保 `swift test` 全部通过，且 `./scripts/build.sh` 可以正常构建。
+- 提交代码 PR 前请确保 `swift test` 全部通过，且 `./scripts/build.sh` 可以正常构建。
 
-## 问题反馈
+## 提交与评审
 
-提交 Bug 时请尽量附上：
-1. macOS 版本与芯片类型（Apple Silicon / Intel）
-2. Peggy 版本号
-3. 复现步骤与相关权限状态（屏幕录制 / 辅助功能）
+- 外部贡献者请先 Fork，基于最新 main 创建分支。每个 PR 聚焦一个改动，目标分支选本仓库 main。
+- 写明如何验证、结果和未测部分。界面改动可附脱敏截图。仅修改文档时检查链接和排版即可。
+- 例如，修改设置页可运行 `./scripts/build.sh --smoke-test --settings-only`。测试会打开窗口，建议在单独的桌面进行。
+- 用 `Refs #12` 引用有关讨论，完整解决时再用 `Closes #12`。合并与公开发布可能有时间差，请以 [Releases](https://github.com/ZhangChen0302/Peggy/releases) 为准。
+
+## English quick start
+
+Search open and closed issues before [filing a report](https://github.com/ZhangChen0302/Peggy/issues/new/choose). Discuss large changes first. Review the [roadmap](ROADMAP.md), [conduct guidelines](CODE_OF_CONDUCT.md) and [security policy](SECURITY.md). Never post secrets, real clipboard data or vulnerability details publicly.
+
+Fork the repository and branch from main. On macOS 14+ with Xcode 16+ and the macOS 15 SDK or later, run `swift test` and `./scripts/build.sh`. Quit Peggy before rebuilding the local app. For documentation-only changes, check links and formatting. Open a focused PR against main with test steps, results, limitations and redacted UI examples where applicable.

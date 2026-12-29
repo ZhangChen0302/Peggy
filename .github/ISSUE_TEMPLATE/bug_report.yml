@@ -1,49 +1,100 @@
-name: Bug 反馈 / Bug Report
-description: 反馈在使用 Peggy 时遇到的问题
-title: "[Bug]: "
-labels: ["bug"]
+name: Bug 反馈 / Bug report
+description: 功能异常、闪退或卡顿 / Something is broken
+title: '[Bug] '
+labels:
+- bug
 body:
-  - type: textarea
-    id: description
-    attributes:
-      label: 问题描述 / Description
-      description: 清晰简洁地描述发生了什么问题。
-    validations:
-      required: true
-  - type: textarea
-    id: steps
-    attributes:
-      label: 复现步骤 / Steps to Reproduce
-      placeholder: |
-        1. 打开洞洞板...
-        2. 点击/按下快捷键...
-        3. 出现异常...
-    validations:
-      required: true
-  - type: input
-    id: peggy_version
-    attributes:
-      label: Peggy 版本 / Peggy Version
-      placeholder: 例如 0.1.0-beta.1
-    validations:
-      required: true
-  - type: input
-    id: macos_version
-    attributes:
-      label: macOS 版本与芯片 / macOS & Chip
-      placeholder: 例如 macOS 15.2 / Apple M2
-    validations:
-      required: true
-  - type: checkboxes
-    id: permissions
-    attributes:
-      label: 已授予的系统权限 / Granted Permissions
-      options:
-        - label: 屏幕录制 (Screen Recording)
-        - label: 辅助功能 (Accessibility)
-        - label: 通知 (Notifications)
-  - type: textarea
-    id: extra
-    attributes:
-      label: 截图或补充信息 / Screenshots & Additional Context
-      description: 如有截图、多显示器布局说明或崩溃日志可附在此处。
+- type: markdown
+  attributes:
+    value: '**公开反馈 / Public issue** — [先搜索已有反馈 / Search first](https://github.com/ZhangChen0302/Peggy/issues?q=is%3Aissue)。
+
+      请遮盖姓名、剪贴板、公司信息与密钥。请勿公开漏洞细节。
+
+      Redact personal data, clipboard contents, company information and keys. [安全报告 / Security policy](https://github.com/ZhangChen0302/Peggy/security/policy)'
+- type: dropdown
+  id: area
+  attributes:
+    label: 涉及的工具 / Affected area
+    options:
+    - 洞洞板与快捷栏 / Drawer & shortcuts
+    - 设置与权限 / Settings & permissions
+    - 截图与长截图 / Screenshots & scrolling
+    - 屏幕标注 / Screen annotation
+    - 画板 / Board
+    - 剪贴板 / Clipboard
+    - 取字 / OCR
+    - 翻译 / Translation
+    - 取色 / Color picker
+    - 二维码 / QR codes
+    - 文件中转 / Drop shelf
+    - 草稿纸 / Scratchpad
+    - 待办 / To-do
+    - 防休眠 / Keep awake
+    - 安装与更新 / Installation & updates
+    - 其他或不确定 / Other or unsure
+  validations:
+    required: true
+- type: textarea
+  id: description
+  attributes:
+    label: 实际表现 / What happened?
+    placeholder: '例如，长截图点完成后无法再次截图。 / Example: Cannot capture again after Done.'
+  validations:
+    required: true
+- type: textarea
+  id: steps
+  attributes:
+    label: 复现步骤 / Steps to reproduce
+    placeholder: '1. 打开… / Open…
+
+      2. 点击… / Click…
+
+      3. 观察到… / Observe…'
+  validations:
+    required: true
+- type: textarea
+  id: expected
+  attributes:
+    label: 期望表现 / Expected behavior
+    placeholder: 预期会发生什么？ / What should happen?
+- type: input
+  id: peggy_version
+  attributes:
+    label: Peggy 版本 / Peggy version
+    placeholder: 0.1.0-beta.2
+  validations:
+    required: true
+- type: input
+  id: macos_version
+  attributes:
+    label: macOS 版本 / macOS version
+    placeholder: 15.2.0
+  validations:
+    required: true
+- type: input
+  id: chip
+  attributes:
+    label: 芯片 / Chip
+    placeholder: Apple Silicon / Intel
+- type: dropdown
+  id: displays
+  attributes:
+    label: 显示器 / Displays
+    options:
+    - 单屏 / Single
+    - 多屏扩展 / Extended
+    - 镜像 / Mirrored
+    - 其他 / Other
+- type: checkboxes
+  id: permissions
+  attributes:
+    label: 已授予的相关权限 / Relevant permissions granted
+    options:
+    - label: 屏幕录制 / Screen Recording
+    - label: 辅助功能 / Accessibility
+    - label: 通知 / Notifications
+- type: textarea
+  id: extra
+  attributes:
+    label: 脱敏附件或参考 / Redacted examples or references
+    placeholder: 可附打码后的截图或录屏。 / Optional redacted screenshot or recording.

@@ -22,6 +22,8 @@ Bring your pointer to the edge of the screen to reach a clipboard entry, pin a s
 
 A workshop **pegboard** keeps your favorite tools within reach. A **peg** gives each one a home. Add a little *-y* and you get **Peggy**. We call the tools *Pegs* and the shortcuts to your favorite apps *Hooks*.
 
+**Design principles** — Keep idle work light, load tools on demand and release resources after use. You choose what to enable and which shortcuts to bind. [Roadmap](ROADMAP.md)
+
 <div align="center">
   <table>
     <tr>
@@ -122,11 +124,15 @@ PEGGY_UNIVERSAL=1 ./scripts/package-dmg.sh
 - **Zero accounts & zero telemetry.**
 - **Clipboard recording is opt-in** with configurable excluded apps and retention limits, stored locally only.
 - **OCR and QR recognition** run 100% offline on-device.
-- **Network requests** occur only when you invoke a translation provider; no translation history is persisted.
+- **Network requests** for translation are user-initiated. No translation history is saved. Development builds can open GitHub forms from Settings → About. Disable prefilling before opening to omit the app version, macOS version and chip type. Review before submitting.
 
-## 🤝 Contributing
+## 🤝 Community
 
-Bug reports, feature ideas, and pull requests are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for local development and testing steps.
+[Report a bug](https://github.com/ZhangChen0302/Peggy/issues/new?template=bug_report.yml) · [Improve usability](https://github.com/ZhangChen0302/Peggy/issues/new?template=experience.yml) · [Suggest a feature](https://github.com/ZhangChen0302/Peggy/issues/new?template=feature_request.yml)
+
+Search [existing issues](https://github.com/ZhangChen0302/Peggy/issues?q=is%3Aissue) first. Public reports should use synthetic or redacted examples. Do not post API keys, private screenshots or vulnerability details. See [Security](SECURITY.md) for private reports.
+
+[Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Code of conduct](CODE_OF_CONDUCT.md)
 
 ## 📄 License
 

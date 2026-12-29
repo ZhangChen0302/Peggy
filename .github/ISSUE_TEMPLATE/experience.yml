@@ -1,0 +1,75 @@
+name: 体验改进 / Usability
+description: 界面、交互或可访问性 / Improve an existing interaction
+title: '[UX] '
+labels:
+- ui/ux
+body:
+- type: markdown
+  attributes:
+    value: '**公开反馈 / Public issue** — [先搜索已有反馈 / Search first](https://github.com/ZhangChen0302/Peggy/issues?q=is%3Aissue)。
+
+      请遮盖姓名、剪贴板、公司信息与密钥。请勿公开漏洞细节。
+
+      Redact personal data, clipboard contents, company information and keys. [安全报告 / Security policy](https://github.com/ZhangChen0302/Peggy/security/policy)'
+- type: dropdown
+  id: area
+  attributes:
+    label: 涉及的工具 / Affected area
+    options:
+    - 洞洞板与快捷栏 / Drawer & shortcuts
+    - 设置与权限 / Settings & permissions
+    - 截图与长截图 / Screenshots & scrolling
+    - 屏幕标注 / Screen annotation
+    - 画板 / Board
+    - 剪贴板 / Clipboard
+    - 取字 / OCR
+    - 翻译 / Translation
+    - 取色 / Color picker
+    - 二维码 / QR codes
+    - 文件中转 / Drop shelf
+    - 草稿纸 / Scratchpad
+    - 待办 / To-do
+    - 防休眠 / Keep awake
+    - 安装与更新 / Installation & updates
+    - 其他或不确定 / Other or unsure
+  validations:
+    required: true
+- type: textarea
+  id: task
+  attributes:
+    label: 正在完成的操作 / What were you trying to do?
+    placeholder: '例如，在两张截图之间画箭头。 / Example: Connect two screenshots.'
+  validations:
+    required: true
+- type: textarea
+  id: friction
+  attributes:
+    label: 哪里不顺手？ / What got in the way?
+    placeholder: 哪个步骤最费力？ / Which step was difficult?
+  validations:
+    required: true
+- type: textarea
+  id: idea
+  attributes:
+    label: 改进想法 / Suggested change
+    placeholder: 你希望怎样操作？ / How would you prefer to do it?
+- type: input
+  id: peggy_version
+  attributes:
+    label: Peggy 版本 / Peggy version
+    placeholder: 0.1.0-beta.2
+- type: input
+  id: macos_version
+  attributes:
+    label: macOS 版本 / macOS version
+    placeholder: 15.2.0
+- type: input
+  id: chip
+  attributes:
+    label: 芯片 / Chip
+    placeholder: Apple Silicon / Intel
+- type: textarea
+  id: extra
+  attributes:
+    label: 脱敏附件或参考 / Redacted examples or references
+    placeholder: 可附打码后的截图或录屏。 / Optional redacted screenshot or recording.

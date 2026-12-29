@@ -1,24 +1,70 @@
-name: 功能建议 / Feature Request
-description: 为 Peggy 提出新想法或改进建议
-title: "[Feature]: "
-labels: ["enhancement"]
+name: 功能建议 / Feature request
+description: 新需求与使用场景 / Suggest a new capability
+title: '[Feature] '
+labels:
+- enhancement
 body:
-  - type: textarea
-    id: problem
-    attributes:
-      label: 使用场景或痛点 / Motivation
-      description: 这个功能想解决什么具体问题？
-    validations:
-      required: true
-  - type: textarea
-    id: proposal
-    attributes:
-      label: 期望方案 / Proposed Solution
-      description: 你希望它如何交互或工作？
-    validations:
-      required: true
-  - type: textarea
-    id: extra
-    attributes:
-      label: 补充参考 / Additional Context
-      description: 如有参考产品、草图或边界情况可补充在此。
+- type: markdown
+  attributes:
+    value: '**公开反馈 / Public issue** — [先搜索已有反馈 / Search first](https://github.com/ZhangChen0302/Peggy/issues?q=is%3Aissue)。
+
+      请遮盖姓名、剪贴板、公司信息与密钥。请勿公开漏洞细节。
+
+      Redact personal data, clipboard contents, company information and keys. [安全报告 / Security policy](https://github.com/ZhangChen0302/Peggy/security/policy)'
+- type: dropdown
+  id: area
+  attributes:
+    label: 涉及的工具 / Affected area
+    options:
+    - 洞洞板与快捷栏 / Drawer & shortcuts
+    - 设置与权限 / Settings & permissions
+    - 截图与长截图 / Screenshots & scrolling
+    - 屏幕标注 / Screen annotation
+    - 画板 / Board
+    - 剪贴板 / Clipboard
+    - 取字 / OCR
+    - 翻译 / Translation
+    - 取色 / Color picker
+    - 二维码 / QR codes
+    - 文件中转 / Drop shelf
+    - 草稿纸 / Scratchpad
+    - 待办 / To-do
+    - 防休眠 / Keep awake
+    - 安装与更新 / Installation & updates
+    - 其他或不确定 / Other or unsure
+  validations:
+    required: true
+- type: textarea
+  id: problem
+  attributes:
+    label: 使用场景或痛点 / Use case
+    placeholder: 今天是怎么解决的？ / What is your current workaround?
+  validations:
+    required: true
+- type: textarea
+  id: proposal
+  attributes:
+    label: 期望结果 / Desired outcome
+    placeholder: 希望 Peggy 帮你完成什么？ / What should Peggy help you do?
+  validations:
+    required: true
+- type: input
+  id: peggy_version
+  attributes:
+    label: Peggy 版本 / Peggy version
+    placeholder: 0.1.0-beta.2
+- type: input
+  id: macos_version
+  attributes:
+    label: macOS 版本 / macOS version
+    placeholder: 15.2.0
+- type: input
+  id: chip
+  attributes:
+    label: 芯片 / Chip
+    placeholder: Apple Silicon / Intel
+- type: textarea
+  id: extra
+  attributes:
+    label: 脱敏附件或参考 / Redacted examples or references
+    placeholder: 可附打码后的截图或录屏。 / Optional redacted screenshot or recording.

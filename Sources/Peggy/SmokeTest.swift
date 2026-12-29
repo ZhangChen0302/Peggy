@@ -235,6 +235,12 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
             try! rep.representation(using: .png, properties: [:])!.write(to: file)
             check(window.isVisible && content.bounds.width >= 750, "render " + page.rawValue)
         }
+        let originalFrame = window.frame
+        window.route.page = .about
+        window.setContentSize(window.contentMinSize)
+        await wait(300)
+        check(content.bounds.height <= 491 && window.route.page == .about, "about page at minimum settings size")
+        window.setFrame(originalFrame, display: true)
         check(!settings.showDock && NSApp.activationPolicy() == .accessory, "default menu bar mode")
         settings.showDock = true
         await wait(500)

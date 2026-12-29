@@ -24,6 +24,8 @@
 
 板上用来挂东西的小钉子叫 **peg**，加个亲切的 *-y*，就有了 **Peggy**。在这块屏幕边缘的洞洞板上，截图、取字、草稿纸是「挂件」，用来启动常用 App 的入口叫「挂钩」。
 
+**设计原则**　常驻轻量，按需加载，用完释放。哪些工具要开启、用什么快捷键，都由你决定。[查看路线图](ROADMAP.md)
+
 <div align="center">
   <table>
     <tr>
@@ -163,11 +165,15 @@ Peggy 默认常驻菜单栏（六点图标），按需申请系统权限，拒�
 - **零账号登录、零遥测上报**，无任何内置数据统计。
 - **剪贴板历史**默认关闭，需要手动开启记录；支持设置排除应用与自动清理期限，仅保存在本机。
 - **OCR 取字与二维码识别**均使用 macOS 系统原生 Vision 框架在本机离线完成。
-- **联网场景透明**：仅在你主动触发翻译服务（如远程词典或自行配置的 AI 接口）时发起网络请求，不保存翻译历史。
+- **联网场景透明**：在线翻译由你触发，不保存翻译历史。开发版「设置 → 关于」可在浏览器中打开 GitHub 表单，默认预填 Peggy 版本、macOS 版本和芯片类型，可在打开前关闭预填。提交前请检查表单。
 
-## 🤝 参与贡献
+## 🤝 社区与反馈
 
-欢迎通过 [Issues](https://github.com/ZhangChen0302/Peggy/issues) 反馈 Bug 或提出功能建议，也欢迎提交 Pull Request。详细开发与测试说明请查看 [CONTRIBUTING.md](CONTRIBUTING.md)。
+[反馈 Bug](https://github.com/ZhangChen0302/Peggy/issues/new?template=bug_report.yml) · [改进体验](https://github.com/ZhangChen0302/Peggy/issues/new?template=experience.yml) · [提出功能建议](https://github.com/ZhangChen0302/Peggy/issues/new?template=feature_request.yml)
+
+请先[搜索已有反馈](https://github.com/ZhangChen0302/Peggy/issues?q=is%3Aissue)。Issue 对所有人可见，请使用模拟数据或打码后的截图。不要公开密钥、剪贴板正文或漏洞细节。涉及安全问题请阅读[私密报告指引](SECURITY.md)。
+
+[产品路线图](ROADMAP.md) · [参与贡献](CONTRIBUTING.md) · [社区行为准则](CODE_OF_CONDUCT.md)
 
 ## 📄 开源协议
 

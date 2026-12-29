@@ -1,0 +1,42 @@
+name: Community labels
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/labels.yml']
+  workflow_dispatch:
+
+permissions:
+  issues: write
+
+jobs:
+  labels:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Add missing labels without changing existing ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          existing=$(gh label list --limit 1000 --json name --jq '.[].name')
+          while IFS='|' read -r name color description; do
+            if ! grep -Fxiq -- "$name" <<< "$existing"; then
+              gh label create "$name" --color "$color" --description "$description"
+            fi
+          done <<'LABELS'
+          bug|d73a4a|功能异常 / Incorrect behavior
+          enhancement|a2eeef|功能建议 / Feature request
+          ui/ux|c5def5|交互、界面或辅助功能 / Usability and accessibility
+          performance|ffb86b|延迟、能耗或内存 / Latency, power or memory
+          documentation|0075ca|文档 / Documentation
+          needs-info|fbca04|需要更多信息 / More details needed
+          confirmed|bfdadc|已确认 / Reproduced
+          planned|1d76db|已纳入计划 / Planned
+          in-progress|5319e7|正在处理 / Work in progress
+          duplicate|cfd3d7|重复反馈 / Already reported
+          wontfix|ffffff|暂不处理 / Out of scope
+          good first issue|7057ff|适合首次贡献 / Good for newcomers
+          help wanted|008672|欢迎协助 / Contributions welcome
+          LABELS
+          gh label list --limit 1000

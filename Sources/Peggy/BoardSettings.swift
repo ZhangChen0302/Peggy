@@ -109,7 +109,7 @@ final class BoardSettings: ObservableObject {
 }
 
 enum SettingsPage: String, CaseIterable {
-    case general = "通用", drawer = "洞洞板", quick = "快捷栏", pegs = "挂件管理", keys = "全局快捷键", privacy = "隐私与权限", data = "数据管理", appearance = "外观"
+    case general = "通用", drawer = "洞洞板", quick = "快捷栏", pegs = "挂件管理", keys = "全局快捷键", privacy = "隐私与权限", data = "数据管理", appearance = "外观", about = "关于"
     var icon: String {
         switch self {
         case .general: "gearshape"
@@ -120,6 +120,7 @@ enum SettingsPage: String, CaseIterable {
         case .privacy: "hand.raised"
         case .data: "internaldrive"
         case .appearance: "paintpalette"
+        case .about: "info.circle"
         }
     }
 }
@@ -202,11 +203,13 @@ private struct BoardSettingsView: View {
         if route.guide != nil {
             Welcome(hooks: hooks, settings: settings, keys: keys, route: route)
         } else {
-            center
+            GeometryReader { geometry in
+                center(compact: geometry.size.height < 550)
+            }
         }
     }
 
-    private var center: some View {
+    private func center(compact: Bool) -> some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 10) {
@@ -229,9 +232,11 @@ private struct BoardSettingsView: View {
                     }.buttonStyle(.plain).actionHint(page.rawValue)
                 }
                 Spacer()
-                Text("Peggy " + (Bundle.main.object(forInfoDictionaryKey: "PeggyVersion") as? String ?? ""))
-                    .font(.caption).foregroundStyle(.secondary).padding(.leading, 10)
-            }.padding(.horizontal, 12).padding(.vertical, 24).frame(width: 182).background(.thinMaterial)
+                if !compact {
+                    Text("Peggy " + AboutPeggy.version)
+                        .font(.caption).foregroundStyle(.secondary).padding(.leading, 10)
+                }
+            }.padding(.horizontal, 12).padding(.vertical, compact ? 9 : 24).frame(width: 182).background(.thinMaterial)
             Divider()
             VStack(alignment: .leading, spacing: 0) {
                 HStack {
@@ -243,6 +248,7 @@ private struct BoardSettingsView: View {
                 }.padding(.horizontal, 22).padding(.vertical, 20)
                 switch route.page {
                 case .appearance: AppearanceSettings()
+                case .about: AboutPeggy()
                 case .data: DataCenter(hooks: hooks, settings: settings, keys: keys, store: hooks.history.store, shelf: hooks.shelf)
                 case .pegs: PegManager(hooks: hooks, keys: keys, route: route)
                 case .keys: ShortcutView(keys: keys, hooks: hooks, query: $route.keyFilter)

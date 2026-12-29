@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 安全与隐私漏洞 / Security vulnerabilities
+    url: https://github.com/ZhangChen0302/Peggy/security/policy
+    about: 请先阅读私密报告指引，勿公开敏感信息。 / Read the private reporting guidance first.
+  - name: 使用与安装 / Getting started
+    url: https://github.com/ZhangChen0302/Peggy#readme
+    about: 查看演示、快捷键和系统权限。 / Find demos, shortcuts and permissions.
