@@ -49,14 +49,15 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
             await wait(300)
             guard let image = page.picture, let data = image.shotPNG else { exit(4) }
             try! data.write(to: URL(fileURLWithPath: ".build/json-card-\(dark).png"))
-            check(image.width >= 1000 && image.height > 400, "render code card")
+            check(image.width >= 1000 && image.height > 400, "render JSON mind map")
             page.copyImage(to: board)
             check(board.data(forType: .png) == data, "copy PNG")
             await wait(350)
         }
-        let longLine = JSONCode.image(String(repeating: "abc中文123", count: 100), dark: false)
-        check((longLine?.height ?? 0) > 600 && longLine?.width == 2000, "wrap long code lines")
-        check(JSONCode.image(String(repeating: "a\n", count: 1000), dark: true) == nil, "oversize image fails without clipping")
+        let folded = JSONMindMap.image(page.tree!, dark: false, depth: 1)
+        check((folded?.width ?? 0) < 1000 && folded != nil, "fold mind map branches")
+        let huge = try! JSONTree("[" + Array(repeating: "1", count: 501).joined(separator: ",") + "]")
+        check(JSONMindMap.image(huge, dark: true) == nil, "oversize map fails without clipping")
         let formatted = page.source
         page.refresh(.escape)
         await wait(300)
@@ -89,6 +90,12 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         page.query = "TIME"
         await wait(250)
         check(page.matches.count == 1 && next.query.isEmpty, "field search isolated")
+        page.query = "$.tools[?(@ == '画板')]"
+        await wait(250)
+        check(page.matches.count == 1, "JSONPath filter")
+        page.query = "$.tools[::-1]"
+        await wait(250)
+        check(page.matches.first == page.tree?.nodes.first(where: { $0.index == 2 })?.id, "reverse slice")
         page.query = "$.tools[*]"
         await wait(250)
         check(page.matches.count == 3, "JSONPath results")

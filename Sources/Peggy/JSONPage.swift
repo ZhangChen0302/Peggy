@@ -31,7 +31,8 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     @Published var indent = 2
     @Published var quotes = true
     @Published var busy = false
-    @Published var dark = true
+    @Published var dark = false
+    @Published var mapDepth = 0
     @Published var picture: CGImage?
     private var work: Task<Void,Never>?
     private var searchWork: Task<Void,Never>?
@@ -162,6 +163,8 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
                 guard !Task.isCancelled else { return }
                 self?.matches = ids
                 if ids.isEmpty { self?.searchError = "没有匹配的字段" }
+            } catch JSONTree.QueryError.complexity {
+                if !Task.isCancelled { self?.searchError = "查询过于复杂，请缩小范围" }
             } catch {
                 if !Task.isCancelled { self?.searchError = "请检查 JSONPath，例如 $.items[*].name 或 $..id" }
             }
@@ -171,8 +174,18 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     var filtering: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
     func render() {
-        picture = JSONCode.image(source, dark: dark)
-        notice = picture == nil ? "图片过大，请缩短内容后重试" : ""
+        guard let tree else { return }
+        let levels = mapDepth == 0 ? [0, 3, 2, 1] : Array((1...mapDepth).reversed())
+        for level in levels {
+            if let image = JSONMindMap.image(tree, dark: dark, depth: level) {
+                picture = image
+                notice = level == mapDepth ? "长文本以省略号显示" : "脑图过大，已折叠到第 \(level) 层"
+                mapDepth = level
+                return
+            }
+        }
+        picture = nil
+        notice = "脑图过大，请提取部分 JSON 后重试"
     }
 
     func copy(_ value: String, to board: NSPasteboard = .general) {
@@ -189,7 +202,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
         guard let picture else { return }
         let dialog = NSSavePanel()
         dialog.allowedContentTypes = [.png]
-        dialog.nameFieldStringValue = "JSON.png"
+        dialog.nameFieldStringValue = "JSON 脑图.png"
         guard dialog.runModal() == .OK, let url = dialog.url else { return }
         do {
             guard let png = picture.shotPNG else { throw CocoaError(.fileWriteUnknown) }

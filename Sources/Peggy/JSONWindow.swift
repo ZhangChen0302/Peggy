@@ -102,6 +102,7 @@ private struct JSONToolView: View {
 
 private struct JSONDocumentView: View {
     @ObservedObject var model: JSONPage
+    @State private var actualSize = false
     @FocusState private var searching: Bool
     var body: some View {
         VStack(spacing: 0) {
@@ -122,15 +123,15 @@ private struct JSONDocumentView: View {
                     Toggle("转义保留外层引号", isOn: $model.quotes)
                 } label: { Image(systemName: "slider.horizontal.3") }.fixedSize().actionHint("格式选项")
                 Spacer()
-                Button { model.render() } label: { Label("生成图片", systemImage: "photo") }
-                    .disabled(model.source.isEmpty).actionHint("用当前文档生成 PNG")
+                Button { model.render() } label: { Label("生成脑图", systemImage: "network") }
+                    .disabled(model.tree == nil).actionHint("将当前文档绘制为 JSON 脑图")
                 Button("复制全文") { model.copy(model.source) }
                     .buttonStyle(.borderedProminent).disabled(model.source.isEmpty)
             }.padding(.horizontal, 14).frame(height: 48)
             Divider()
             HStack {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("搜索字段或输入 JSONPath，例如 $.items[*].name", text: $model.query)
+                TextField("搜索字段或输入 JSONPath，例如 $.items[?(@.price >= 10)] 或 $.items[:5]", text: $model.query)
                     .textFieldStyle(.plain).focused($searching)
                     .onChange(of: model.query) { if model.filtering { model.treeMode = true } }
                     .onSubmit { model.treeMode = true }
@@ -181,30 +182,41 @@ private struct JSONDocumentView: View {
                 Text("仅在本机处理 · 退出后清空")
             }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 14).frame(height: 32)
         }
-        .sheet(isPresented: Binding(get: { model.picture != nil }, set: { if !$0 { model.picture = nil } })) {
+        .sheet(isPresented: Binding(get: { model.picture != nil }, set: { if !$0 { model.picture = nil; model.notice = "" } })) {
             if let image = model.picture {
                 VStack(spacing: 14) {
                     HStack {
-                        Text("图片预览").font(.headline)
+                        Text("JSON 脑图").font(.headline)
                         Text("\(image.width) × \(image.height) px").foregroundStyle(.secondary)
                         Spacer()
+                        Button(actualSize ? "适应窗口" : "原始大小") { actualSize.toggle() }
+                        Picker("层级", selection: Binding(get: { model.mapDepth }, set: { model.mapDepth = $0; model.render() })) {
+                            Text("全部").tag(0)
+                            ForEach(1...3, id: \.self) { Text("\($0) 层").tag($0) }
+                        }.frame(width: 126)
                         Picker("主题", selection: $model.dark) {
                             Text("浅色").tag(false)
                             Text("深色").tag(true)
                         }.labelsHidden().pickerStyle(.segmented).frame(width: 120)
                             .onChange(of: model.dark) { model.render() }
                     }
-                    ScrollView {
-                        Image(decorative: image, scale: 2).resizable().scaledToFit()
-                    }.frame(height: min(380, CGFloat(image.height) / 2))
+                    GeometryReader { proxy in
+                        let w = CGFloat(image.width)/2, h = CGFloat(image.height)/2
+                        let scale = actualSize ? 1 : min(proxy.size.width/w, proxy.size.height/h, 1)
+                        ScrollView([.horizontal, .vertical]) {
+                            Image(decorative: image, scale: 2).resizable()
+                                .frame(width: w*scale, height: h*scale)
+                                .frame(minWidth: proxy.size.width, minHeight: proxy.size.height)
+                        }
+                    }.frame(height: 390)
                     HStack {
-                        Button("取消") { model.picture = nil }.keyboardShortcut(.cancelAction)
+                        Button("取消") { model.picture = nil; model.notice = "" }.keyboardShortcut(.cancelAction)
                         Text(model.notice).foregroundStyle(.secondary)
                         Spacer()
                         Button("保存 PNG…") { model.save() }
                         Button("复制图片") { model.copyImage() }.buttonStyle(.borderedProminent)
                     }
-                }.padding(18).frame(width: 610)
+                }.padding(18).frame(width: 720)
             }
         }
     }

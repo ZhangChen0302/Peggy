@@ -80,7 +80,7 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 | **To-Do** | Customizable | Inline editing, natural-language reminders, quick-bar hover preview |
 | **Drop Shelf** | `⌃⌥F` | Batch collect files, folders, text, links, and images; drag out together or zip |
 | **Color Sampler** | `⌃⌥I` | Pixel-nudging eyedropper, continuous sampling, grouped palettes & CSS variable export |
-| **JSON Tools** | Custom | Tabs, tree view, field search, JSONPath, formatting, escaping and PNG cards |
+| **JSON Tools** | Custom | Tabs, tree view, field search, JSONPath, formatting, escaping and mind maps |
 | **Text Diff** | Custom | Compare two texts locally with aligned lines, inline highlights and change navigation |
 | **Scratchpad** | `⌃⌥N` | Multi-page temporary notes, pin on top, JSON format/minify, timestamp converter |
 | **QR Code** | `⌃⌥Q` | Generate PNG QR codes and scan single or multiple codes via capture, paste, or drop |
@@ -88,12 +88,18 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 
 ### JSON tools (development build)
 
-Edit in one pane. Use ⌘T for a new tab. Text from clipboard history, drops or Scratchpad opens a new tab if the current one has content. Format, minify, escape and unescape in place. Use ⌘Z to undo. Preview and share the current document as a light or dark PNG after checking for secrets.
+Edit in one pane. Use ⌘T for a new tab. Text from clipboard history, drops or Scratchpad opens a new tab if the current one has content. Format, minify, escape and unescape in place. Use ⌘Z to undo.
 
-Use ⌘F for case-insensitive field search or enter a path such as `$.items[0]`, `$.items[*].name`, `$..id` or `$["a.b"]`. Click a match to locate it in the tree. Copy a node’s path or JSON value from its row. This JSONPath subset does not support filters or slices. Tabs stay in memory until Peggy quits.
+Use ⌘F for case-insensitive field search or enter a path such as `$.items[0]`, `$.items[*].name`, `$..id` or `$["a.b"]`. Click a match to locate it in the tree. Copy a node’s path or JSON value from its row. This JSONPath subset supports filters and slices. Tabs stay in memory until Peggy quits.
 
 <p align="center"><img src="assets/json-tool.png" width="850" alt="Peggy JSON" /></p>
 <p align="center"><img src="assets/json-tree.png" width="850" alt="Peggy JSON tree" /></p>
+
+Filter active items with `$.items[?(@.price >= 10 && @.active == true)].name`. Use `$.items[1:5:2]` for indices 1 and 3, `$.items[-3:]` for the last three, or `$.items[::-1]` to reverse the array.
+
+Generate a mind map of the current tab. Choose a depth and a light or dark theme, then copy or save the PNG. Long labels are shortened and large trees may be folded. Check for sensitive values before sharing.
+
+<p align="center"><img src="assets/json-card.png" width="460" alt="JSON mind map" /></p>
 
 ### Compare two texts (development build)
 

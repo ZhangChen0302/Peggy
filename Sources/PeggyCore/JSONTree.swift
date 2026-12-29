@@ -11,7 +11,7 @@ public struct JSONTree: Sendable {
         public let container: Character?
         public fileprivate(set) var children: [Int] = []
         fileprivate var range: Range<Int>
-        fileprivate var end: Int
+        var end: Int
     }
     public enum QueryError: Error { case syntax, complexity }
     public private(set) var nodes: [Node] = []
@@ -96,74 +96,4 @@ public struct JSONTree: Sendable {
         nodes.compactMap { $0.key?.localizedCaseInsensitiveContains(text) == true ? $0.id : nil }
     }
 
-    public func query(_ path: String) throws -> [Int] {
-        guard path.utf8.count <= 8192, path.first == "$" else { throw QueryError.syntax }
-        var input = path.dropFirst(), ids = [0], work = 0
-        while !input.isEmpty {
-            try Task.checkCancellation()
-            var dotted = false, recursive = false, key: String?, index: Int?
-            if input.first == "." {
-                input.removeFirst()
-                if input.first == "." { input.removeFirst(); recursive = true }
-                if input.first != "[" {
-                    dotted = true
-                    let token = input.prefix { $0 != "." && $0 != "[" && $0 != "]" && !$0.isWhitespace }
-                    guard !token.isEmpty else { throw QueryError.syntax }
-                    input.removeFirst(token.count)
-                    if token != "*" { key = String(token) }
-                } else if !recursive { throw QueryError.syntax }
-            } else if input.first != "[" { throw QueryError.syntax }
-            if !dotted, input.first == "[" {
-                input.removeFirst()
-                if let quote = input.first, quote == "\"" || quote == "'" {
-                    input.removeFirst()
-                    var encoded = "\""
-                    while let c = input.first, c != quote {
-                        input.removeFirst()
-                        if c == "\\" {
-                            guard let next = input.popFirst() else { throw QueryError.syntax }
-                            if quote == "'" && next == "'" { encoded.append(next) }
-                            else { encoded.append(c); encoded.append(next) }
-                        } else {
-                            if c == "\"" { encoded.append("\\") }
-                            encoded.append(c)
-                        }
-                    }
-                    guard input.popFirst() == quote,
-                          let field = try? JSONDecoder().decode(String.self, from: Data((encoded + "\"").utf8)) else { throw QueryError.syntax }
-                    key = field
-                } else if input.first == "*" { input.removeFirst() }
-                else {
-                    let digits = input.prefix { $0.isNumber }
-                    guard let n = Int(digits) else { throw QueryError.syntax }
-                    index = n
-                    input.removeFirst(digits.count)
-                }
-                guard input.popFirst() == "]" else { throw QueryError.syntax }
-            }
-            var next: [Int] = []
-            func accept(_ id: Int) {
-                if let key, nodes[id].key != key { return }
-                if let index, nodes[id].index != index { return }
-                next.append(id)
-            }
-            var scanned = 0
-            for id in ids {
-                let node = nodes[id]
-                if recursive {
-                    let start = max(id+1, scanned)
-                    if start < node.end {
-                        for child in start..<node.end { accept(child) }
-                        scanned = node.end
-                    }
-                } else {
-                    for child in node.children { accept(child) }
-                }
-                work += recursive ? node.end-id : node.children.count+1
-                if work > 2_000_000 { throw QueryError.complexity }
-            }
-            ids = next.sorted()
-        }
-        return ids
-    }
 }

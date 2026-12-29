@@ -1,0 +1,114 @@
+import AppKit
+import PeggyCore
+
+@MainActor enum JSONMindMap {
+    private struct Card {
+        let parent: Int?
+        let level: Int
+        let tint: NSColor
+        let title: NSAttributedString
+        let detail: NSAttributedString
+        var frame: CGRect
+    }
+
+    static func image(_ tree: JSONTree, dark: Bool, depth: Int = 0) -> CGImage? {
+        func color(_ rgb: Int) -> NSColor {
+            NSColor(srgbRed: CGFloat(rgb >> 16)/255, green: CGFloat(rgb >> 8 & 255)/255,
+                    blue: CGFloat(rgb & 255)/255, alpha: 1)
+        }
+        let palette = (dark ? [0x83baff,0x69ddc0,0xbfa6ff,0xff9993,0xfac477,0x65d6ec]
+                            : [0x3876ce,0x098675,0x8060ca,0xd45964,0xb97018,0x1886ab]).map(color)
+        let paper = color(dark ? 0x141b29 : 0xf8f9fc)
+        let ink = color(dark ? 0xf3f6ff : 0x1c2b43)
+        func label(_ text: String, _ font: NSFont, _ tint: NSColor) -> NSAttributedString {
+            let style = NSMutableParagraphStyle()
+            style.lineBreakMode = .byTruncatingTail
+            let prefix = text.prefix(160)
+            let line = prefix.components(separatedBy: .newlines).joined(separator: " ")
+            return NSAttributedString(string: line + (prefix.endIndex == text.endIndex ? "" : "…"),
+                                      attributes: [.font: font, .foregroundColor: tint, .paragraphStyle: style])
+        }
+        var cards = [Card]()
+        var widths = [CGFloat]()
+        var cursor: CGFloat = 28
+        // Reserve a vertical slot for each visible leaf. Parents span their child centers.
+        func visit(_ id: Int, parent: Int?, tint: NSColor) -> CGFloat? {
+            guard cards.count < 500 else { return nil }
+            let node = tree.nodes[id]
+            let root = parent == nil
+            let name = node.key ?? node.index.map { "[\($0)]" } ?? "JSON"
+            let count = node.children.count
+            let info = node.container.map { $0 == "{" ? "{ \(count) }" : "[ \(count) ]" } ?? tree.value(id)
+            let title = label(name.isEmpty ? "\"\"" : name, .systemFont(ofSize: root ? 19 : 15, weight: .semibold), root ? .white : ink)
+            let detail = label(info, .monospacedSystemFont(ofSize: 13, weight: .medium), root ? .white : tint)
+            let width = min(308, max(96, ceil(max(title.size().width, detail.size().width)) + 32))
+            if widths.count == node.depth { widths.append(0) }
+            widths[node.depth] = max(widths[node.depth], width)
+            let index = cards.count
+            cards.append(Card(parent: parent, level: node.depth, tint: tint, title: title, detail: detail,
+                              frame: CGRect(x: 0, y: 0, width: width, height: root ? 68 : 56)))
+            let center: CGFloat
+            if count == 0 || node.depth == depth && depth > 0 {
+                center = cursor + 34
+                cursor += 76
+            } else {
+                var first: CGFloat?
+                var last: CGFloat = 0
+                for (i, child) in node.children.enumerated() {
+                    guard let y = visit(child, parent: index, tint: root ? palette[i % palette.count] : tint) else { return nil }
+                    if first == nil { first = y }
+                    last = y
+                }
+                center = ((first ?? last) + last)/2
+            }
+            cards[index].frame.origin.y = center - cards[index].frame.height/2
+            return center
+        }
+        guard visit(0, parent: nil, tint: color(0xe86b29)) != nil else { return nil }
+        var x: CGFloat = 36
+        for (level, width) in widths.enumerated() {
+            for i in cards.indices where cards[i].level == level { cards[i].frame.origin.x = x }
+            x += width + 72
+        }
+        let w = Int(x), h = Int(cursor + 20)
+        guard w <= 8192, h <= 8192, w*h <= 6_000_000,
+              let ctx = CGContext(data: nil, width: 2*w, height: 2*h, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        ctx.translateBy(x: 0, y: CGFloat(h*2))
+        ctx.scaleBy(x: 2, y: -2)
+        NSGraphicsContext.saveGraphicsState()
+        defer { NSGraphicsContext.restoreGraphicsState() }
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: ctx, flipped: true)
+        paper.setFill()
+        CGRect(x: 0, y: 0, width: w, height: h).fill()
+        for card in cards {
+            guard let parent = card.parent else { continue }
+            let a = cards[parent].frame, b = card.frame
+            let mid = (a.maxX + b.minX)/2
+            let edge = NSBezierPath()
+            edge.move(to: CGPoint(x: a.maxX, y: a.midY))
+            edge.curve(to: CGPoint(x: b.minX, y: b.midY), controlPoint1: CGPoint(x: mid, y: a.midY),
+                       controlPoint2: CGPoint(x: mid, y: b.midY))
+            edge.lineWidth = 2
+            card.tint.withAlphaComponent(0.65).setStroke()
+            edge.stroke()
+        }
+        for card in cards {
+            let r = card.frame
+            let path = NSBezierPath(roundedRect: r, xRadius: 12, yRadius: 12)
+            let root = card.parent == nil
+            (root ? card.tint : card.tint.withAlphaComponent(0.09)).setFill()
+            path.fill()
+            card.tint.withAlphaComponent(0.42).setStroke()
+            path.stroke()
+            if !root {
+                card.tint.setFill()
+                NSBezierPath(ovalIn: CGRect(x: r.minX-3, y: r.midY-3, width: 6, height: 6)).fill()
+            }
+            card.title.draw(in: CGRect(x: r.minX+16, y: r.midY-(root ? 24 : 20), width: r.width-31, height: 24))
+            card.detail.draw(in: CGRect(x: r.minX+16, y: r.midY+3, width: r.width-31, height: 20))
+        }
+        return ctx.makeImage()
+    }
+}

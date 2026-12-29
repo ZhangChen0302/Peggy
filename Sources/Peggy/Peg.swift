@@ -45,7 +45,7 @@ enum Peg: String, CaseIterable, Identifiable {
         case .clipboard: "摘下仍可记录，停用暂停记录，启用恢复原策略"
         case .todo: "快速添加和管理清单，停用不取消已安排的提醒"
         case .shelf: "拖放暂存文件，支持多个托盘"
-        case .json: "实时格式化、压缩、转义和生成代码图片"
+        case .json: "格式化、转义、JSONPath 查询和生成脑图"
         case .diff: "左右对照两段文本，定位改动与增删"
         case .scratch: "多页临时草稿，退出 Peggy 后清空"
         case .qr: "生成二维码或识别图片和屏幕"
