@@ -247,11 +247,13 @@ func checkTranslation(_ hooks: Hooks) async {
     if #available(macOS 15, *) {
         let state = await LanguageAvailability().status(from: Locale.Language(identifier: "en"), to: Locale.Language(identifier: "zh-Hans"))
         print("English to Chinese language pair", state)
+        #if compiler(>=6.2)
         if #available(macOS 26, *), state == .installed {
             let session = TranslationSession(installedSource: Locale.Language(identifier: "en"), target: Locale.Language(identifier: "zh-Hans"))
             let translated = try? await session.translate("Good morning")
             check(translated?.targetText.isEmpty == false, "installed Apple translation")
         }
+        #endif
     }
 }
 
