@@ -82,6 +82,8 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
             self.busy = false
             switch output {
             case .success(let diff): self.result = diff
+            case .failure(TextDiff.Failure.duplicateKey(let original)):
+                self.message = (original ? "原文" : "新版") + "含有重复字段名，请先消除重复或切换到文本对比"
             case .failure(TextDiff.Failure.invalidJSON(let original)):
                 self.message = (original ? "原文" : "新版") + "不是有效的 JSON，请检查后重试"
             case .failure: self.message = "文本或差异范围过大，请分段对比"

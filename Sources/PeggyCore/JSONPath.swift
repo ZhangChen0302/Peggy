@@ -14,7 +14,7 @@ private enum Access {
 }
 
 private enum Scalar: Equatable {
-    case string(String), number(Decimal), boolean(Bool), null, container, missing
+    case string(String), number(JSONNumber), boolean(Bool), null, container, missing
 
     init(_ text: String) throws {
         switch text {
@@ -26,7 +26,7 @@ private enum Scalar: Equatable {
                 guard let s = try? JSONDecoder().decode(String.self, from: Data(text.utf8)) else { throw Failure.syntax }
                 self = .string(s)
             } else {
-                guard let n = try? JSONDecoder().decode(Decimal.self, from: Data(text.utf8)) else { throw Failure.syntax }
+                guard let n = JSONNumber(text) else { throw Failure.syntax }
                 self = .number(n)
             }
         }

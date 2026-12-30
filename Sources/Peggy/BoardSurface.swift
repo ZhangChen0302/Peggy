@@ -146,7 +146,7 @@ final class BoardDocument: NSView {
         alert.beginSheetModal(for: window) { [weak self] result in
             guard let self, result == .alertSecondButtonReturn, board.catalog.current == page,
                   board.files == files, marks == original, !board.importing else { return }
-            if files.isEmpty { eraseInk() }
+            if files.isEmpty { board.clearInkOnly() }
             else { board.removeFiles(files, includingAllMarks: true) }
             self.window?.makeFirstResponder(self)
         }
@@ -388,7 +388,7 @@ final class BoardDocument: NSView {
     }
     func undoLayout(redo: Bool = false) {
         finishText()
-        if !busy && !redo && history.isEmpty && board.removedCount > 0 {
+        if !busy && !redo && history.isEmpty && board.canRestore {
             board.restoreRemoval()
             return
         }

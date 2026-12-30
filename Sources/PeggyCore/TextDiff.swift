@@ -11,7 +11,7 @@ public struct TextDiff: Sendable {
     public private(set) var rows: [Row] = []
     public private(set) var groups: [Int] = []
     public private(set) var added = 0, deleted = 0, modified = 0
-    public enum Failure: Error { case tooLarge, invalidJSON(original: Bool) }
+    public enum Failure: Error { case tooLarge, invalidJSON(original: Bool), duplicateKey(original: Bool) }
 
     public var differences: [Row] { rows.filter(\.changed) }
 

@@ -68,6 +68,14 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
     }
     private var removalURL: URL { directory.appending(path: "removed.json") }
     private var removal: Removal?
+    private var clearedInkURL: URL { directory.appending(path: "cleared-ink.json") }
+    @Published private(set) var clearedInk = [BoardInk]()
+    private var inkIsLatest = false
+    private var restoreInkFirst: Bool { !clearedInk.isEmpty && (inkIsLatest || removedCount == 0) }
+    var canRestore: Bool { !clearedInk.isEmpty || removedCount > 0 }
+    var recoveryTitle: String {
+        restoreInkFirst ? "恢复清屏前的标注" : "恢复最近移除的 \(removedCount) 张图片"
+    }
     @Published private(set) var removedCount = 0
     private let testing: Bool
     private(set) var window: NSWindow?
@@ -223,11 +231,22 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
         layout = []
         marks = []
         removal = nil
+        clearedInk = []
+        if let data = try? Data(contentsOf: clearedInkURL),
+           let saved = try? JSONDecoder().decode([BoardInk].self, from: data) {
+            clearedInk = saved.filter { !$0.points.isEmpty && $0.survives([]) }
+        }
         if let data = try? Data(contentsOf: removalURL),
            let saved = try? JSONDecoder().decode(Removal.self, from: data),
            Set(saved.layout.map(\.name)).count == saved.layout.count,
            saved.names.allSatisfy({ $0.hasPrefix("Peggy-") && $0.hasSuffix(".png") && !$0.contains("/") }) {
             removal = saved
+        }
+        if !clearedInk.isEmpty, removal != nil {
+            func modified(_ url: URL) -> Date {
+                (try? url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
+            }
+            inkIsLatest = modified(clearedInkURL) >= modified(removalURL)
         }
         removedCount = removal?.names.count ?? 0
         if let data = try? Data(contentsOf: layoutURL),
@@ -294,7 +313,7 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func forgetEmptyPage() {
-        guard let id = catalog.current, files.isEmpty, marks.isEmpty, removal == nil else { return }
+        guard let id = catalog.current, files.isEmpty, marks.isEmpty, !canRestore else { return }
         var next = catalog
         next.pages.removeAll { $0.id == id }
         next.current = nil
@@ -375,6 +394,7 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
             try purgeRemoval()
             try JSONEncoder().encode(batch).write(to: removalURL, options: .atomic)
         } catch { notice = "未能保存恢复记录，本次未移除"; return }
+        inkIsLatest = false
         removal = batch
         removedCount = targets.count
         saveMarks(includingAllMarks ? [] : marks.filter { $0.survives(names) })
@@ -396,7 +416,33 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
         removedCount = 0
     }
 
+    // A marks-only clear must not purge the previous batch of removed images.
+    func clearInkOnly() {
+        guard files.isEmpty, !marks.isEmpty, !importing else { return }
+        let saved = marks
+        do { try JSONEncoder().encode(saved).write(to: clearedInkURL, options: .atomic) }
+        catch { notice = "无法保存恢复记录，本次未清屏"; return }
+        saveMarks([])
+        guard marks.isEmpty else { return }
+        inkIsLatest = true
+        clearedInk = saved
+        document?.reloadPage()
+    }
+
     func restoreRemoval() {
+        if restoreInkFirst {
+            guard !importing else { return }
+            document?.finishText()
+            let existing = Set(marks.map(\.id))
+            let merged = clearedInk.filter { !existing.contains($0.id) } + marks
+            saveMarks(merged)
+            guard marks == merged else { return }
+            do { try FileManager.default.removeItem(at: clearedInkURL) }
+            catch { notice = "已恢复标注，但无法清除恢复记录" }
+            clearedInk = []
+            document?.reloadPage()
+            return
+        }
         guard let batch = removal, !importing else { return }
         document?.finishText()
         let urls = batch.names.map { directory.appending(path: $0) }
@@ -405,6 +451,18 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
         }
         let currentOrigin = document?.visibleRect.origin ?? origin
         var merged = layout
+        // Existing intentional overlaps stay intact. Move only newly added cards
+        // that would obscure a restored card, keeping their size and viewport.
+        let prior = Set(batch.layout.map(\.name))
+        let restoredFrames = batch.layout.filter { batch.names.contains($0.name) }.map(\.frame)
+        var bottom = max(restoredFrames.map(\.maxY).max() ?? 0, merged.map { $0.frame.maxY }.max() ?? 0)
+        for i in merged.indices where !prior.contains(merged[i].name) {
+            let frame = merged[i].frame
+            if restoredFrames.contains(where: { $0.intersects(frame) }) {
+                merged[i].move(CGPoint(x: 0, y: bottom + 20 - frame.minY))
+                bottom = merged[i].frame.maxY
+            }
+        }
         for (i, card) in batch.layout.enumerated() where batch.names.contains(card.name) {
             merged.insert(card, at: min(i, merged.count))
         }
@@ -496,9 +554,9 @@ private struct ShotBoardView: View {
                             board.document?.confirmRemoval()
                         }
                     }
-                    if board.removedCount > 0 {
-                        Button("恢复最近移除的 \(board.removedCount) 张图片") { board.restoreRemoval() }
-                        Button("彻底删除已移除的图片…", role: .destructive) { purge = true }
+                    if board.canRestore {
+                        Button(board.recoveryTitle) { board.restoreRemoval() }
+                        if board.removedCount > 0 { Button("彻底删除已移除的图片…", role: .destructive) { purge = true } }
                     } else if board.catalog.current != nil && board.files.isEmpty && board.marks.isEmpty {
                         Button("移除空画板") { board.forgetEmptyPage() }
                     }
@@ -564,9 +622,9 @@ private struct ShotBoardView: View {
                     }
                 } else {
                     Text("\(board.files.count) 张").foregroundStyle(.secondary).fixedSize()
-                    if board.removedCount > 0 {
+                    if board.canRestore {
                         Button { board.restoreRemoval() } label: { Image(systemName: "arrow.uturn.backward.circle") }
-                            .actionHint("恢复最近移除的 \(board.removedCount) 张图片")
+                            .actionHint(board.recoveryTitle)
                     }
                 }
                 if board.importing { ProgressView().controlSize(.small) }

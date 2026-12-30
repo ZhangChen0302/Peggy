@@ -116,7 +116,7 @@ PNG exports include expanded nodes outside the viewport and only the current pag
 
 Paste both versions and press ⌘Return. Alternatively, send two entries from clipboard history or the scratchpad’s text tools to compare automatically. Use ⌘G and ⇧⌘G to move between changes. Text stays in memory until Peggy quits.
 
-Choose **JSON** to compare values by path. Object key order and formatting are ignored. Arrays use indices. **Ignore case** applies to string values only in JSON mode. **Changes only** keeps navigation and original text line numbers. Copy always uses the original input.
+Choose **JSON** to compare values by path. Object key order and formatting are ignored. Arrays use indices. Numbers are compared as exact decimals. Duplicate object keys prompt you to switch to text mode. **Ignore case** applies to string values only in JSON mode. **Changes only** keeps navigation and original text line numbers. Copy always uses the original input.
 
 <p align="center"><img src="assets/text-diff.png" width="850" alt="Compare two configuration files with inline changes" /></p>
 

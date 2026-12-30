@@ -61,3 +61,29 @@ extension TextDiffTests {
         }
     }
 }
+
+extension TextDiffTests {
+    func testExactJSONNumbers() throws {
+        for (a,b) in [("1.0000000000000001","1.0"),("0.30000000000000001","0.3"),
+                      ("12345678901234567890123456789012345678901","12345678901234567890123456789012345678902")] {
+            let diff = try TextDiff(a,b,json:true)
+            XCTAssertEqual(diff.modified,1)
+            XCTAssertEqual(diff.original,["$ = " + a])
+            let tree = try JSONTree("[\(a),\(b)]")
+            XCTAssertEqual(try tree.query("$[?(@ == \(b))]"), [2])
+        }
+        XCTAssertTrue(try TextDiff("[-0,1.20e+2,-0.001]", "[0,120,-1e-3]", json:true).differences.isEmpty)
+        let tree = try JSONTree("[-2,-1,0,0.02,0.1,0.10000000000000001]")
+        XCTAssertEqual(try tree.query("$[?(@ < 0.10000000000000001)]"),[1,2,3,4,5])
+        XCTAssertEqual(try tree.query("$[?(@ < -1)]"),[1])
+    }
+
+    func testDuplicateFieldsAndBOM() throws {
+        let dup = #"{"x":[{"id":1,"\u0069d":2}]}"#
+        XCTAssertThrowsError(try TextDiff("{}", dup, json:true))
+        XCTAssertThrowsError(try TextDiff(dup, "{}", json:true))
+        let tree = try JSONTree("\u{feff}{\"id\":3}")
+        XCTAssertEqual(try tree.query("$.id").map(tree.value), ["3"])
+        XCTAssertEqual(try JSONOperation.compact.apply("\u{feff}[\"\u{feff}\"]"), "[\"\u{feff}\"]")
+    }
+}

@@ -57,6 +57,31 @@ func checkShelf(_ drawer: Drawer, hooks: Hooks) async {
         shelf.restore = true
         let restored = FileShelf(pref, directory: base.appendingPathComponent("test"))
         check(restored.trays.count == 2 && restored.current.entries.count == 3, "optional restart recovery")
+        let damagedShelfName = "local.peggy.smoke.shelf." + UUID().uuidString
+        let damaged = UserDefaults(suiteName: damagedShelfName)!
+        defer { damaged.removePersistentDomain(forName: damagedShelfName) }
+        let raw = Data("bad data".utf8)
+        damaged.set(true, forKey: "shelf.restore")
+        damaged.set(raw, forKey: "shelf.trays")
+        let folder = base.appendingPathComponent("recovery")
+        let damagedShelf = FileShelf(damaged, directory: folder)
+        damagedShelf.add([a])
+        check(damagedShelf.recoveryIssue && damaged.data(forKey: "shelf.trays") == raw, "corrupt shelf retained after edit")
+        let reopened = FileShelf(damaged, directory: folder)
+        check(reopened.current.entries.first?.url == a && reopened.unused([b]).isEmpty, "new shelf saved separately and cleanup suspended")
+        let mixed = NSPasteboard.withUniqueName()
+        defer { mixed.releaseGlobally() }
+        let text = NSPasteboardItem(), unsupported = NSPasteboardItem()
+        text.setString("demo", forType: .string)
+        unsupported.setData(Data([1]), forType: .init("local.peggy.unsupported"))
+        check(mixed.writeObjects([text, b as NSURL, unsupported]), "mixed drag fixture")
+        check(!damagedShelf.ingest(mixed) && damagedShelf.current.entries.count == 1 && fm.fileExists(atPath: b.path),
+              "rejected mixed drop preserves source and existing entries")
+        check(try fm.contentsOfDirectory(atPath: folder.path).isEmpty, "mixed drop rolls back all temporary files and directories")
+        mixed.clearContents()
+        mixed.setString("demo", forType: .string)
+        check(!damagedShelf.ingest(mixed, to: UUID()), "reject missing destination")
+        check(try fm.contentsOfDirectory(atPath: folder.path).isEmpty, "missing destination creates no files")
         shelf.restore = false
         check(pref.data(forKey: "shelf.trays") == nil, "forget references when disabled")
         shelf.open()

@@ -11,7 +11,8 @@ public enum JSONOperation: String, CaseIterable, Sendable {
         guard input.utf8.count <= 2_000_000 else { throw JSONToolError.tooLarge }
         switch self {
         case .format, .compact:
-            return try ScratchText.format(input, pretty: self == .format, indent: indent == 4 ? 4 : 2, fragments: true)
+            let source = input.hasPrefix("\u{feff}") ? String(input.dropFirst()) : input
+            return try ScratchText.format(source, pretty: self == .format, indent: indent == 4 ? 4 : 2, fragments: true)
         case .escape:
             let data = try JSONSerialization.data(withJSONObject: input, options: [.fragmentsAllowed, .withoutEscapingSlashes])
             let encoded = String(decoding: data, as: UTF8.self)

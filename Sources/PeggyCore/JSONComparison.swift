@@ -10,8 +10,39 @@ struct JSONComparison {
     init(_ lhs: String, _ rhs: String, ignoreCase: Bool) throws {
         self.ignoreCase = ignoreCase
         func parse(_ text: String, original: Bool) throws -> Any {
-            do { return try JSONSerialization.jsonObject(with: Data(text.utf8), options: .fragmentsAllowed) }
+            let tree: JSONTree
+            do { tree = try JSONTree(text) }
+            catch JSONToolError.tooLarge { throw TextDiff.Failure.tooLarge }
+            catch is CancellationError { throw CancellationError() }
             catch { throw TextDiff.Failure.invalidJSON(original: original) }
+
+            func decode(_ id: Int) throws -> Any {
+                let node = tree.nodes[id]
+                switch node.container {
+                case "{":
+                    var fields = [String: Any]()
+                    for child in node.children {
+                        guard let key = tree.nodes[child].key, fields[key] == nil else {
+                            throw TextDiff.Failure.duplicateKey(original: original)
+                        }
+                        fields[key] = try decode(child)
+                    }
+                    return fields
+                case "[": return try node.children.map(decode)
+                default:
+                    let token = tree.value(id)
+                    switch token {
+                    case "true": return true
+                    case "false": return false
+                    case "null": return NSNull()
+                    default:
+                        if token.first == "\"" { return try JSONDecoder().decode(String.self, from: Data(token.utf8)) }
+                        guard let number = JSONNumber(token) else { throw TextDiff.Failure.invalidJSON(original: original) }
+                        return number
+                    }
+                }
+            }
+            return try decode(0)
         }
         try visit(parse(lhs, original: true), parse(rhs, original: false), path: "$")
     }
@@ -35,10 +66,12 @@ struct JSONComparison {
             func display(_ value: Any) throws -> String {
                 if value is [String: Any] { return "{}" }
                 if value is [Any] { return "[]" }
+                if let number = value as? JSONNumber { return number.literal }
                 return try literal(value)
             }
             let l = try a.map(display), r = try b.map(display)
             var changed = l != r
+            if let x = a as? JSONNumber, let y = b as? JSONNumber { changed = x != y }
             if ignoreCase, let s = a as? String, let t = b as? String {
                 changed = s.caseInsensitiveCompare(t) != .orderedSame
             }

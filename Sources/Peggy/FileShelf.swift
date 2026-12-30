@@ -57,7 +57,14 @@ final class FileShelf: NSObject, ObservableObject, NSWindowDelegate {
     @Published var active = 0 { didSet { selected.removeAll(); notice = ""; save() } }
     @Published var selected = Set<UUID>()
     @Published var notice = ""
-    @Published var restore: Bool { didSet { defaults.set(restore, forKey: "shelf.restore"); save() } }
+    @Published private(set) var recoveryIssue = false
+    @Published var restore: Bool {
+        didSet {
+            defaults.set(restore, forKey: "shelf.restore")
+            if !restore { recoveryIssue = false }
+            save()
+        }
+    }
     @Published var shake: Bool { didSet { defaults.set(shake, forKey: "shelf.shake") } }
     @Published var edge: Bool { didSet { defaults.set(edge, forKey: "shelf.edge") } }
     @Published var packing = false
@@ -73,12 +80,22 @@ final class FileShelf: NSObject, ObservableObject, NSWindowDelegate {
         restore = defaults.bool(forKey: "shelf.restore")
         shake = defaults.bool(forKey: "shelf.shake")
         edge = defaults.object(forKey: "shelf.edge") as? Bool ?? true
-        if defaults.bool(forKey: "shelf.restore"), let data = defaults.data(forKey: "shelf.trays"),
-           let saved = try? JSONDecoder().decode([ShelfTray].self, from: data), !saved.isEmpty {
-            trays = saved
-            let index = defaults.integer(forKey: "shelf.active")
-            active = saved.indices.contains(index) ? index : 0
-        } else { trays = [ShelfTray(name: "暂存")] }
+        func decoded(_ key: String) -> [ShelfTray]? {
+            guard let data = defaults.data(forKey: key),
+                  let saved = try? JSONDecoder().decode([ShelfTray].self, from: data),
+                  !saved.isEmpty, Set(saved.map(\.id)).count == saved.count,
+                  saved.allSatisfy({ Set($0.entries.map(\.id)).count == $0.entries.count }) else { return nil }
+            return saved
+        }
+        let enabled = defaults.bool(forKey: "shelf.restore")
+        let original = enabled ? decoded("shelf.trays") : nil
+        let damaged = enabled && original == nil && defaults.object(forKey: "shelf.trays") != nil
+        let saved = damaged ? decoded("shelf.recovered") : original
+        trays = saved ?? [ShelfTray(name: "暂存")]
+        let index = defaults.integer(forKey: damaged ? "shelf.recovered.active" : "shelf.active")
+        active = saved?.indices.contains(index) == true ? index : 0
+        recoveryIssue = damaged
+        if damaged { notice = "旧托盘无法读取，已保留原记录" }
         super.init()
         let folder = root
         Task { [weak self] in
@@ -88,6 +105,7 @@ final class FileShelf: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func unused(_ files: [URL]) -> [URL] {
+        guard !recoveryIssue else { return [] }
         let active = Set(trays.flatMap(\.entries).map { $0.url.deletingLastPathComponent().lastPathComponent })
         return files.filter { !active.contains($0.deletingLastPathComponent().lastPathComponent) }
     }
@@ -105,9 +123,17 @@ final class FileShelf: NSObject, ObservableObject, NSWindowDelegate {
     }
     private func save() {
         if restore {
-            defaults.set(try? JSONEncoder().encode(trays), forKey: "shelf.trays")
-            defaults.set(active, forKey: "shelf.active")
-        } else { defaults.removeObject(forKey: "shelf.trays") }
+            guard let encoded = try? JSONEncoder().encode(trays) else {
+                notice = "无法保存托盘，已保留上次记录"
+                return
+            }
+            defaults.set(encoded, forKey: recoveryIssue ? "shelf.recovered" : "shelf.trays")
+            defaults.set(active, forKey: recoveryIssue ? "shelf.recovered.active" : "shelf.active")
+        } else {
+            for key in ["shelf.trays", "shelf.active", "shelf.recovered", "shelf.recovered.active"] {
+                defaults.removeObject(forKey: key)
+            }
+        }
     }
     func newTray() {
         var number = trays.count + 1
@@ -133,10 +159,26 @@ final class FileShelf: NSObject, ObservableObject, NSWindowDelegate {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
         let original = URL(fileURLWithPath: name)
         let file = dir.appendingPathComponent(original.deletingPathExtension().lastPathComponent + "-" + dir.lastPathComponent.prefix(6) + "." + original.pathExtension)
-        try data.write(to: file, options: .atomic)
+        do { try data.write(to: file, options: .atomic) }
+        catch { _ = rmdir(dir.path); throw error }
         return file
     }
     @discardableResult func ingest(_ board: NSPasteboard, to tray: UUID? = nil) -> Bool {
+        let target = tray ?? current.id
+        guard trays.contains(where: { $0.id == target }) else { notice = "目标托盘已移除"; return false }
+        var created = [URL]()
+        func stage(_ data: Data, name: String) throws -> URL {
+            let file = try materialize(data, name: name)
+            created.append(file)
+            return file
+        }
+        defer {
+            // Only roll back copies made by this drop, never a supplied file URL.
+            for file in created {
+                try? FileManager.default.removeItem(at: file)
+                _ = rmdir(file.deletingLastPathComponent().path)
+            }
+        }
         do {
             var urls = [URL]()
             for item in board.pasteboardItems ?? [] {
@@ -145,17 +187,19 @@ final class FileShelf: NSObject, ObservableObject, NSWindowDelegate {
                 } else if let str = item.string(forType: .URL), let url = URL(string: str),
                           ["http","https"].contains(url.scheme?.lowercased() ?? "") {
                     let data = try PropertyListSerialization.data(fromPropertyList: ["URL": str], format: .xml, options: 0)
-                    urls.append(try materialize(data, name: "网页链接.webloc"))
+                    urls.append(try stage(data, name: "网页链接.webloc"))
                 } else if let data = item.data(forType: .png) {
-                    urls.append(try materialize(data, name: "图片.png"))
+                    urls.append(try stage(data, name: "图片.png"))
                 } else if let data = item.data(forType: .tiff) {
-                    urls.append(try materialize(data, name: "图片.tiff"))
+                    urls.append(try stage(data, name: "图片.tiff"))
                 } else if let text = item.string(forType: .string), !text.isEmpty {
-                    urls.append(try materialize(Data(text.utf8), name: "文字.txt"))
+                    urls.append(try stage(Data(text.utf8), name: "文字.txt"))
                 } else { notice = "包含无法接收的内容"; return false }
             }
             guard !urls.isEmpty else { notice = "没有可放入的内容"; return false }
-            add(urls, to: tray)
+            guard trays.contains(where: { $0.id == target }) else { notice = "目标托盘已移除"; return false }
+            add(urls, to: target)
+            created.removeAll()
             return true
         } catch { notice = "无法创建中转副本"; return false }
     }

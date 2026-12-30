@@ -211,6 +211,10 @@ struct ShelfList: View {
     var body: some View {
         VStack(spacing: 12) {
             header
+            if shelf.recoveryIssue {
+                Label("旧托盘无法读取，已保留原记录。新内容将单独保存。", systemImage: "exclamationmark.triangle")
+                    .font(.caption).foregroundStyle(.orange)
+            }
             if !shelf.current.entries.isEmpty {
                 ScrollView {
                     LazyVStack(spacing: 2) {

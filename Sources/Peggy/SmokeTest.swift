@@ -396,6 +396,15 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         model.compare()
         await wait(250)
         check(model.message.contains("新版") && model.result == nil && model.right == "{", "invalid JSON identifies side")
+        model.right = #"{"id":1,"id":3}"#
+        model.compare()
+        await wait(250)
+        check(model.message.contains("新版含有重复字段名") && model.result == nil, "duplicate keys never display equal")
+        model.left = #"{"price":1.0000000000000001}"#
+        model.right = #"{"price":1.0}"#
+        model.compare()
+        await wait(250)
+        check(model.result?.modified == 1 && model.message.isEmpty, "exact numeric comparison after duplicate warning")
         hooks.setEnabled(.diff, false)
         hooks.launch(.diff)
         check(model.panel == nil, "disabled blocks launch")

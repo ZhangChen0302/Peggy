@@ -1245,10 +1245,34 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
             check(current.cards == placed && current.marks == baseline, "undo removal restores positions and annotations")
             canvas.switchPage(pageID)
             check(current.cards.count == 1 && canvas.removedCount == 0, "deletion isolated per board")
+            let oldCard = current.cards[0]
+            canvas.removeFiles(canvas.files, includingAllMarks: true)
+            try? canvas.add(image, notify: false)
+            current.sync()
+            let added = current.cards[0]
+            canvas.restoreRemoval()
+            check(current.cards.count == 2 && current.cards.first == oldCard &&
+                  current.cards.last?.name == added.name && !current.cards[1].frame.intersects(oldCard.frame),
+                  "restoring old image keeps new image visible")
             let file = canvas.files[0]
-            canvas.remove(file)
+            canvas.removeFiles(canvas.files)
             try? canvas.purgeRemoval()
             check(!FileManager.default.fileExists(atPath: file.path) && canvas.removedCount == 0, "permanent purge removes only staged copy")
+            let note = BoardInk(tool: .text, color: .red, width: 3, highlight: false, points: [CGPoint(x: 80, y: 90)], text: "独立标注")
+            canvas.saveMarks([note])
+            current.reloadPage()
+            current.confirmClear()
+            guard let inkSheet = panel.attachedSheet else { check(false, "ink clear confirmation"); return }
+            panel.endSheet(inkSheet, returnCode: .alertSecondButtonReturn)
+            try? await Task.sleep(for: .milliseconds(400))
+            check(current.marks.isEmpty && canvas.canRestore, "ink-only clear records recovery")
+            let afterClear = ShotBoard(testing: true, testRoot: rootFolder)
+            check(afterClear.clearedInk == [note], "ink recovery survives restart")
+            canvas.switchPage(nil)
+            canvas.switchPage(pageID)
+            current.undoLayout()
+            check(current.marks == [note] && !canvas.canRestore, "undo ink-only clear after page switch")
+            current.eraseInk()
             canvas.forgetEmptyPage()
             check(canvas.catalog.pages.count == 1 && current.cards == placed, "forget empty page returns to original")
         }
