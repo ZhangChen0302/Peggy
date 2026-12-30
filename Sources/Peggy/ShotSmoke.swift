@@ -417,6 +417,24 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
         let bottom = CGPoint(x: rect.minX + 5, y: rect.minY + 5)
         controller.present(image, screen: screen, action: .pickColor)
         let single = controller.sampler!
+        single.window!.orderFrontRegardless()
+        single.window!.display()
+        func showsValue(_ picker: ColorSampler, _ expected: String) -> Bool {
+            picker.layoutSubtreeIfNeeded()
+            picker.window!.displayIfNeeded()
+            return picker.subviews.compactMap { $0 as? NSTextField }.contains {
+                $0.stringValue == expected && picker.bounds.contains($0.frame) &&
+                    picker.hitTest(CGPoint(x: $0.frame.midX, y: $0.frame.midY)) === picker
+            }
+        }
+        single.move(to: top)
+        check(showsValue(single, "#FF0000"), "single picker displays HEX and labels pass clicks through")
+        press(single, 3)
+        check(showsValue(single, "rgb(255, 0, 0)"), "redraw RGB in the visible loupe")
+        press(single, 3)
+        single.move(to: bottom)
+        check(showsValue(single, "hsl(240, 100%, 50%)"), "moving picker redraws HSL")
+        press(single, 3)
         single.move(to: top)
         let before = single.pixel
         press(single, 124); press(single, 125)
@@ -442,6 +460,7 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
         check(series.picked == [blue, red] && board.changeCount == count, "ordered continuous samples and undo")
         series.move(to: CGPoint(x: rect.minX + 29, y: rect.minY + 183))
         snapshot(series, "color-picker")
+        check(showsValue(series, "已选 2 · 空格取色 · 回车查看"), "continuous picker redraws count after undo")
         press(series, 36)
         check(!controller.active && shelf.panel != nil && shelf.recent == [blue, red] && board.changeCount == count, "review without copying")
         let demo = [Swatch(r: 246, g: 118, b: 50), Swatch(r: 255, g: 189, b: 73), Swatch(r: 36, g: 162, b: 144), Swatch(r: 42, g: 64, b: 93)]

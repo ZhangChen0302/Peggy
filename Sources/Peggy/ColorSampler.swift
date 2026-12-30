@@ -31,7 +31,9 @@ struct Swatch: Codable, Equatable {
                                       space: space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue),
               let bytes = context.data?.assumingMemoryBound(to: UInt8.self) else { return nil }
         context.draw(crop, in: CGRect(x: 0, y: 0, width: 1, height: 1))
-        return Self(r: Int(bytes[0]), g: Int(bytes[1]), b: Int(bytes[2]))
+        return withExtendedLifetime(context) {
+            Self(r: Int(bytes[0]), g: Int(bytes[1]), b: Int(bytes[2]))
+        }
     }
 }
 
@@ -156,7 +158,14 @@ final class ColorSampler: NSView {
     let continuous: Bool
     var finish: () -> Void = {}
     private(set) var pixel = CGPoint.zero
-    private(set) var picked = [Swatch]()
+    private(set) var picked = [Swatch]() { didSet { needsLayout = true } }
+    private let valueLabel = NSTextField(labelWithString: "")
+    private let actionLabel = NSTextField(labelWithString: "")
+    private let helpLabel = NSTextField(labelWithString: "F 切换格式   ·   Esc 取消")
+    private var sample: Swatch?
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        super.hitTest(point) == nil ? nil : self
+    }
     override var acceptsFirstResponder: Bool { true }
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func resetCursorRects() { addCursorRect(bounds, cursor: .crosshair) }
@@ -165,6 +174,27 @@ final class ColorSampler: NSView {
         self.shelf = shelf
         self.continuous = continuous
         super.init(frame: frame)
+        valueLabel.font = .monospacedSystemFont(ofSize: 12, weight: .medium)
+        actionLabel.font = .systemFont(ofSize: 12)
+        helpLabel.font = .systemFont(ofSize: 11)
+        for label in [valueLabel, actionLabel, helpLabel] {
+            label.textColor = .white
+            label.alignment = .center
+            addSubview(label)
+        }
+        needsLayout = true
+    }
+
+    // Let AppKit lay out text independently of the magnifier's drawing context.
+    override func layout() {
+        super.layout()
+        let box = loupe
+        sample = Swatch.sample(image, pixel: pixel)
+        valueLabel.stringValue = sample?.value(shelf.format) ?? ""
+        actionLabel.stringValue = continuous ? "已选 \(picked.count) · 空格取色 · 回车查看" : "点击或回车复制 · 方向键微调"
+        valueLabel.frame = CGRect(x: box.minX + 33, y: box.minY + 48, width: box.width - 40, height: 18)
+        actionLabel.frame = CGRect(x: box.minX, y: box.minY + 25, width: box.width, height: 18)
+        helpLabel.frame = CGRect(x: box.minX, y: box.minY + 7, width: box.width, height: 17)
     }
     required init?(coder: NSCoder) { fatalError() }
     private var scaleX: CGFloat { CGFloat(image.width) / bounds.width }
@@ -183,6 +213,7 @@ final class ColorSampler: NSView {
     private func setPixel(_ x: CGFloat, _ y: CGFloat) {
         setNeedsDisplay(loupe.insetBy(dx: -2, dy: -2))
         setNeedsDisplay(target.insetBy(dx: -3, dy: -3))
+        needsLayout = true
         pixel = CGPoint(x: min(max(0, x), CGFloat(image.width - 1)), y: min(max(0, y), CGFloat(image.height - 1)))
         setNeedsDisplay(target.insetBy(dx: -3, dy: -3))
         setNeedsDisplay(loupe.insetBy(dx: -2, dy: -2))
@@ -209,6 +240,7 @@ final class ColorSampler: NSView {
         case 126: setPixel(pixel.x, pixel.y - 1)
         case 3:
             switch shelf.format { case .hex: shelf.format = .rgb; case .rgb: shelf.format = .hsl; case .hsl: shelf.format = .hex }
+            needsLayout = true
             setNeedsDisplay(loupe)
         case 51: _ = picked.popLast(); setNeedsDisplay(loupe)
         case 49: take()
@@ -230,7 +262,7 @@ final class ColorSampler: NSView {
         ctx.setLineWidth(1)
         ctx.strokeEllipse(in: target)
         let box = loupe
-        guard box.intersects(dirtyRect), let color = Swatch.sample(image, pixel: pixel) else { return }
+        guard box.intersects(dirtyRect), let color = sample else { return }
         NSColor(white: 0.09, alpha: 0.96).setFill()
         NSBezierPath(roundedRect: box, xRadius: 14, yRadius: 14).fill()
         let grid = CGRect(x: box.midX - 66, y: box.maxY - 144, width: 132, height: 132)
@@ -258,13 +290,5 @@ final class ColorSampler: NSView {
             sample.color.setFill()
             NSBezierPath(roundedRect: CGRect(x: box.maxX - 30, y: grid.maxY - 20 - CGFloat(i * 25), width: 18, height: 18), xRadius: 5, yRadius: 5).fill()
         }
-        func label(_ text: String, y: CGFloat, font: NSFont) {
-            let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.white]
-            let string = text as NSString
-            string.draw(at: CGPoint(x: box.midX - string.size(withAttributes: attrs).width/2, y: box.minY + y), withAttributes: attrs)
-        }
-        label(color.value(shelf.format), y: 50, font: .monospacedSystemFont(ofSize: 12, weight: .medium))
-        label(continuous ? "已选 \(picked.count) · 空格取色 · 回车查看" : "点击或回车复制 · 方向键微调", y: 27, font: .systemFont(ofSize: 12))
-        label("F 切换格式   ·   Esc 取消", y: 9, font: .systemFont(ofSize: 11))
     }
 }
