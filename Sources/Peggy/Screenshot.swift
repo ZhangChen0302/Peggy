@@ -39,7 +39,7 @@ enum ShotAction: String, CaseIterable {
     }
 }
 
-private final class ShotPanel: TranslationWindow, CaptureHelper {
+private final class ShotPanel: TranslationWindow {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     var onClose: (() -> Void)?
@@ -131,7 +131,9 @@ final class Screenshot {
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let display = content.displays.first(where: { $0.displayID == displayID }) else { throw CocoaError(.fileReadUnknown) }
-                let policy = CaptureWindows(windows: NSApp.windows)
+                // Live ink is composited from its vector marks in copyLive(over:).
+                let controls = palette == nil ? [] : [overlay, palette].compactMap { $0 }
+                let policy = CaptureWindows(windows: NSApp.windows, excluding: controls)
                 let filter = policy.filter(content, display: display)
                 if #available(macOS 14.2, *) { filter.includeMenuBar = true }
                 let config = SCStreamConfiguration()
@@ -548,7 +550,7 @@ extension Screenshot {
         let bar = canvas.liveBar
         bar.removeFromSuperview()
         let size = bar.fittingSize
-        let tools = CaptureHelperPanel(contentRect: CGRect(x: screen.visibleFrame.midX - size.width / 2,
+        let tools = NSPanel(contentRect: CGRect(x: screen.visibleFrame.midX - size.width / 2,
             y: screen.visibleFrame.minY + 28, width: size.width, height: size.height),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         tools.contentView = bar

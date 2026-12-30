@@ -19,7 +19,13 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
     guard let panel = drawer.panel else { exit(2) }
     let capturePolicy = CaptureWindows(windows: NSApp.windows)
     let drawerID = CGWindowID(panel.windowNumber)
-    check(capturePolicy.excluded.contains(drawerID) && !capturePolicy.canSnap(drawerID, layer: 0), "exclude drawer from pixels and snap targets")
+    check(capturePolicy.excluded.isEmpty && capturePolicy.canSnap(drawerID, layer: panel.level.rawValue),
+          "ordinary screenshot includes drawer and snaps to it")
+    let control = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 36, height: 32),
+                          styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    let special = CaptureWindows(windows: NSApp.windows, excluding: [control])
+    check(special.excluded == [CGWindowID(control.windowNumber)] && special.canSnap(drawerID, layer: panel.level.rawValue),
+          "only controls belonging to the current capture are excluded")
     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         let point = NSPoint(x: drawer.edge == .left ? 532 : 166, y: panel.frame.height - 130)
         if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],

@@ -174,7 +174,7 @@ final class TextCapture: NSObject, NSWindowDelegate {
     }
     private func show(_ title: String, button: String? = nil, seconds: Int? = 5, action: @escaping () -> Void = {}) {
         dismissToast()
-        let panel = CaptureHelperPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hidesOnDeactivate = false

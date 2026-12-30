@@ -326,7 +326,7 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
         guard notify, !testing, let screen = NSScreen.screens.first(where: { $0.frame.contains(NSEvent.mouseLocation) }) ?? NSScreen.main else { return }
         hideToast()
         let area = screen.visibleFrame
-        let panel = CaptureHelperPanel(contentRect: CGRect(x: area.midX - 116, y: area.minY + 60, width: 232, height: 46),
+        let panel = NSPanel(contentRect: CGRect(x: area.midX - 116, y: area.minY + 60, width: 232, height: 46),
                             styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
         panel.level = .floating
         panel.backgroundColor = .clear

@@ -44,7 +44,7 @@ final class HoverHint {
             let x = max(area.minX, min(point.x + 8, area.maxX - width))
             let y = point.y - 46 < area.minY ? point.y + 16 : point.y - 46
             let box = NSRect(x: x, y: y, width: width, height: 26)
-            let tip = CaptureHelperPanel(contentRect: box, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            let tip = NSPanel(contentRect: box, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
             tip.isOpaque = false
             tip.backgroundColor = .clear
             tip.ignoresMouseEvents = true

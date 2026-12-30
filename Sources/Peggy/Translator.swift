@@ -105,7 +105,7 @@ final class Translator: NSObject, NSWindowDelegate {
     }
     private func offer(at p: CGPoint, pid: pid_t) {
         hideIcon()
-        let panel = CaptureHelperPanel(contentRect: CGRect(x: 0, y: 0, width: 34, height: 34),
+        let panel = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 34, height: 34),
                             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         panel.backgroundColor = .clear
         panel.isOpaque = false

@@ -177,7 +177,7 @@ final class ScrollCapture: NSObject {
         let h = w * CGFloat(strip.height) / CGFloat(strip.width)
         let x = right >= left ? frame.maxX + 10 : frame.minX - w - 10
         let box = CGRect(x: x, y: max(area.minY, min(frame.maxY, area.maxY) - h), width: w, height: h)
-        let thumb = preview ?? CaptureHelperPanel(contentRect: box, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let thumb = preview ?? NSPanel(contentRect: box, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         if preview == nil {
             thumb.contentView = NSImageView()
             thumb.ignoresMouseEvents = true
@@ -209,7 +209,7 @@ final class ScrollCapture: NSObject {
         self.display = display
         screenFrame = screen.frame
         screenScale = screen.backingScaleFactor
-        let outline = CaptureHelperPanel(contentRect: frame.insetBy(dx: -2, dy: -2), styleMask: [.borderless,.nonactivatingPanel], backing: .buffered, defer: false)
+        let outline = NSPanel(contentRect: frame.insetBy(dx: -2, dy: -2), styleMask: [.borderless,.nonactivatingPanel], backing: .buffered, defer: false)
         outline.isOpaque = false
         outline.hasShadow = false
         outline.backgroundColor = .clear
@@ -232,7 +232,7 @@ final class ScrollCapture: NSObject {
         let area = screen.visibleFrame
         let y = frame.minY > area.minY + 56 ? frame.minY - 52 : min(area.maxY - 48, frame.maxY + 6)
         let box = CGRect(x: min(area.maxX - 420, max(area.minX, frame.midX - 210)), y: y, width: 420, height: 44)
-        let bar = CaptureHelperPanel(contentRect: box, styleMask: [.borderless,.nonactivatingPanel], backing: .buffered, defer: false)
+        let bar = NSPanel(contentRect: box, styleMask: [.borderless,.nonactivatingPanel], backing: .buffered, defer: false)
         bar.contentView = controls
         bar.isMovableByWindowBackground = true
         panel = bar
@@ -255,7 +255,8 @@ final class ScrollCapture: NSObject {
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let target = content.displays.first(where: { $0.displayID == display }) else { cancel(); return }
-                let filter = CaptureWindows(windows: NSApp.windows).filter(content, display: target)
+                let controls = [border, panel, preview].compactMap { $0 }
+                let filter = CaptureWindows(windows: NSApp.windows, excluding: controls).filter(content, display: target)
                 if #available(macOS 14.2, *) { filter.includeMenuBar = true }
                 let config = SCStreamConfiguration()
                 config.width = first.width
