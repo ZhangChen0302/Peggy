@@ -33,6 +33,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     @Published var busy = false
     @Published var dark = false
     @Published var map: JSONMapSession?
+    private var savedMap: JSONMapSession.Snapshot?
     private var work: Task<Void,Never>?
     private var searchWork: Task<Void,Never>?
 
@@ -110,7 +111,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
         located = nil
         collapsed = []
         let input = source, indent = indent, quotes = quotes
-        guard !input.isEmpty else { return }
+        guard !input.isEmpty else { savedMap = nil; return }
         busy = true
         work = Task { [weak self] in
             do {
@@ -172,9 +173,17 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
 
     var filtering: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
 
+    func leaveMap() {
+        guard let map else { return }
+        savedMap = map.snapshot()
+        self.map = nil
+        notice = ""
+    }
+
     func render() {
         guard let tree else { return }
-        map = JSONMapSession(tree, dark: dark)
+        map = JSONMapSession(tree, dark: dark, restoring: savedMap)
+        if map != nil { savedMap = nil }
         notice = map == nil ? "脑图过大，请提取部分 JSON 后重试" : ""
     }
 

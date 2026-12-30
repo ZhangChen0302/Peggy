@@ -97,7 +97,7 @@ Use ⌘F for case-insensitive field search or enter a path such as `$.items[0]`,
 
 Filter active items with `$.items[?(@.price >= 10 && @.active == true)].name`. Use `$.items[1:5:2]` for indices 1 and 3, `$.items[-3:]` for the last three, or `$.items[::-1]` to reverse the array.
 
-Open the interactive mind map for the current tab. Zoom at the pointer with the wheel or a pinch, drag empty space or the root to pan, click the percentage to reset to 100%, or fit the map to the window. Drag a node to move its subtree. Press ⌘Z to undo or use Auto Layout to reset positions. Positions last until you leave the map and do not change the JSON. Use ± to toggle a branch or choose a depth for the whole map. Click a node to copy its JSONPath and use the footer to copy its JSON value. Press Esc to return.
+Open the interactive mind map for the current tab. Zoom at the pointer with the wheel or a pinch, drag empty space or the root to pan, click the percentage to reset to 100%, or fit the map to the window. Drag a node to move its subtree. Press ⌘Z to undo or use Auto Layout to reset positions. Each tab remembers positions, collapsed branches, viewport, selection and undo history when returning from code, formatting or editing values. Changes to node paths, order or container types reset the layout. Clearing the document, closing the tab or quitting Peggy discards the saved state. Use ± to toggle a branch or choose a depth for the whole map. Click a node to copy its JSONPath and use the footer to copy its JSON value. Press Esc to return.
 
 PNG export includes all expanded branches, even outside the viewport. Long labels are shortened. Up to 500 nodes can be displayed at once. Collapse branches if the export is too large. Check for sensitive values before sharing.
 

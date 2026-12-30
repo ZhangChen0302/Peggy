@@ -53,7 +53,7 @@ final class JSONWindow: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
-        for page in pages { page.map = nil }
+        for page in pages { page.leaveMap() }
         panel?.contentView = nil
         panel = nil
     }

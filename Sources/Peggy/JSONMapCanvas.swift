@@ -23,9 +23,44 @@ import PeggyCore
         return Set(tree.nodes.lazy.filter { $0.depth == level && !$0.children.isEmpty }.map(\.id))
     }
 
-    init?(_ tree: JSONTree, dark: Bool) {
+    // Node IDs are preorder indices. Reuse them only for the same ordered structure.
+    struct Snapshot {
+        let structure: [(path: String, container: Character?)]
+        let shifts: [Int: CGPoint]
+        let history: [[Int: CGPoint]]
+        let folded: Set<Int>
+        let selected: Int?
+        let scale: CGFloat
+        let offset: CGPoint
+        let fitting: Bool
+
+        func matches(_ tree: JSONTree) -> Bool {
+            structure.elementsEqual(tree.nodes) { $0.path == $1.path && $0.container == $1.container }
+        }
+    }
+
+    func snapshot() -> Snapshot {
+        Snapshot(structure: tree.nodes.map { ($0.path, $0.container) },
+                 shifts: shifts, history: history, folded: folded, selected: selected,
+                 scale: scale, offset: offset, fitting: fitting)
+    }
+
+    init?(_ tree: JSONTree, dark: Bool, restoring saved: Snapshot? = nil) {
         self.tree = tree
         self.dark = dark
+        if let saved, saved.matches(tree),
+           let map = JSONMindMap.layout(tree, dark: dark, folded: saved.folded) {
+            automatic = map
+            layout = map.positioned(saved.shifts)
+            folded = saved.folded
+            shifts = saved.shifts
+            history = saved.history
+            selected = saved.selected
+            scale = saved.scale
+            offset = saved.offset
+            fitting = saved.fitting
+            return
+        }
         for level in [0,3,2,1] {
             let folds = Self.folds(tree, level)
             if let map = JSONMindMap.layout(tree, dark: dark, folded: folds) {
@@ -268,7 +303,7 @@ struct JSONMapPanel: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
-                Button { page.map = nil; page.notice = "" } label: { Label("返回", systemImage: "chevron.left") }
+                Button { page.leaveMap() } label: { Label("返回", systemImage: "chevron.left") }
                     .keyboardShortcut(.cancelAction)
                 Menu("层级") {
                     Button("全部展开") { session.depth(0) }
