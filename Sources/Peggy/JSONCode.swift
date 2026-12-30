@@ -13,8 +13,14 @@ enum JSONCode {
             .paragraphStyle: paragraph
         ])
         guard output.length < 120_000 else { return output }
-        let colors = (dark ? [0x88caff,0x9ce5bd,0xffbe85,0xe1adff] : [0x1059a3,0x10754a,0xb1440c,0x8537ad]).map {
-            NSColor(srgbRed: CGFloat($0 >> 16)/255, green: CGFloat(($0 >> 8) & 255)/255, blue: CGFloat($0 & 255)/255, alpha: 1)
+        let palette: [Int] = dark
+            ? [0x88caff, 0x9ce5bd, 0xffbe85, 0xe1adff]
+            : [0x1059a3, 0x10754a, 0xb1440c, 0x8537ad]
+        let colors = palette.map { rgb in
+            let red = CGFloat(rgb >> 16) / 255
+            let green = CGFloat((rgb >> 8) & 255) / 255
+            let blue = CGFloat(rgb & 255) / 255
+            return NSColor(srgbRed: red, green: green, blue: blue, alpha: 1)
         }
         let ns = value as NSString
         output.beginEditing()
