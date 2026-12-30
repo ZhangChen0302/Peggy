@@ -128,7 +128,7 @@ import PeggyCore
         return ctx.makeImage()
     }
 
-    func draw(interactive: Bool = false, selected: Int? = nil, visible: CGRect = .infinite) {
+    func draw(interactive: Bool = false, selected: Int? = nil, highlights: Set<Int> = [], visible: CGRect = .infinite) {
         for card in cards {
             guard let parent = card.parent else { continue }
             let a = cards[parent].frame, b = card.frame
@@ -153,6 +153,12 @@ import PeggyCore
             guard visible.intersects(r.insetBy(dx: -12, dy: -4)) else { continue }
             let path = NSBezierPath(roundedRect: r, xRadius: 12, yRadius: 12)
             let root = card.parent == nil
+            if highlights.contains(card.id) {
+                let halo = NSBezierPath(roundedRect: r.insetBy(dx: -5, dy: -5), xRadius: 16, yRadius: 16)
+                NSColor.systemOrange.withAlphaComponent(card.id == selected ? 0.95 : 0.45).setStroke()
+                halo.lineWidth = card.id == selected ? 3 : 1.5
+                halo.stroke()
+            }
             paper.setFill()
             path.fill()
             (root ? card.tint : card.tint.withAlphaComponent(0.09)).setFill()

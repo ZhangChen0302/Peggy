@@ -1,6 +1,22 @@
 import SwiftUI
 import PeggyCore
 
+// Route find-next before the native text field consumes ⌘G.
+private final class JSONPanel: TranslationWindow {
+    weak var owner: JSONWindow?
+
+    override func performKeyEquivalent(with event: NSEvent) -> Bool {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        if attachedSheet == nil, event.charactersIgnoringModifiers?.lowercased() == "g",
+           flags == .command || flags == [.command, .shift],
+           let map = owner?.current.map, !map.hits.isEmpty {
+            map.navigate(flags.contains(.shift) ? -1 : 1)
+            return true
+        }
+        return super.performKeyEquivalent(with: event)
+    }
+}
+
 @MainActor
 final class JSONWindow: NSObject, ObservableObject, NSWindowDelegate {
     @Published var pages = [JSONPage("JSON 1")]
@@ -33,8 +49,9 @@ final class JSONWindow: NSObject, ObservableObject, NSWindowDelegate {
             current.refresh(.format)
         }
         if panel == nil {
-            let win = TranslationWindow(contentRect: NSRect(x: 0, y: 0, width: 940, height: 560),
+            let win = JSONPanel(contentRect: NSRect(x: 0, y: 0, width: 940, height: 560),
                 styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+            win.owner = self
             win.title = "JSON 工具"
             win.peggyLabel = win.title
             win.isReleasedWhenClosed = false

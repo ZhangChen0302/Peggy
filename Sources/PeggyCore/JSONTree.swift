@@ -96,4 +96,22 @@ public struct JSONTree: Sendable {
         nodes.compactMap { $0.key?.localizedCaseInsensitiveContains(text) == true ? $0.id : nil }
     }
 
+    public func reveals(_ id: Int, through folded: Set<Int>) -> Set<Int> {
+        folded.filter { $0 >= id || nodes[$0].end <= id }
+    }
+
+    public func mapMatches(_ text: String) throws -> [Int] {
+        let q = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return [] }
+        if q.first == "$" { return try query(q) }
+        let decoder = JSONDecoder()
+        return try nodes.compactMap { node in
+            try Task.checkCancellation()
+            if node.key?.localizedCaseInsensitiveContains(q) == true { return node.id }
+            guard node.container == nil else { return nil }
+            let raw = value(node.id)
+            let display = raw.first == "\"" ? (try? decoder.decode(String.self, from: Data(raw.utf8))) ?? raw : raw
+            return display.localizedCaseInsensitiveContains(q) ? node.id : nil
+        }
+    }
 }

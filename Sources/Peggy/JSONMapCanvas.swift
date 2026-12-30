@@ -8,6 +8,58 @@ import PeggyCore
     @Published var scale: CGFloat = 1
     @Published var offset = CGPoint.zero
     @Published var message = ""
+    @Published var search = "" { didSet { find() } }
+    @Published private(set) var hits: [Int] = []
+    @Published private(set) var hitIndex = 0
+    @Published private(set) var searchStatus = ""
+    private(set) var highlights: Set<Int> = []
+    private var pending: Task<Void, Never>?
+
+    private func find() {
+        pending?.cancel()
+        if let selected, highlights.contains(selected) { self.selected = nil }
+        highlights = []
+        hits = []
+        hitIndex = 0
+        searchStatus = ""
+        let q = search.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !q.isEmpty else { return }
+        searchStatus = "查找中…"
+        pending = Task { [weak self, tree] in
+            do {
+                try await Task.sleep(for: .milliseconds(130))
+                let work = Task.detached { try tree.mapMatches(q) }
+                let ids = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
+                guard let self, !Task.isCancelled else { return }
+                highlights = Set(ids)
+                hits = ids
+                searchStatus = ids.isEmpty ? "没有匹配节点" : ""
+                navigate(0)
+            } catch {
+                guard !Task.isCancelled else { return }
+                self?.searchStatus = error as? JSONTree.QueryError == .complexity ? "查询过于复杂" : "JSONPath 格式有误"
+            }
+        }
+    }
+
+    func navigate(_ step: Int) {
+        guard !hits.isEmpty else { return }
+        hitIndex = (hitIndex + step + hits.count) % hits.count
+        let id = hits[hitIndex]
+        let expanded = tree.reveals(id, through: folded)
+        if expanded != folded && !rebuild(expanded) {
+            selected = nil
+            return
+        }
+        guard let target = layout.cards.first(where: { $0.id == id }) else { return }
+        message = ""
+        selected = id
+        fitting = false
+        scale = min(max(scale, 1), max(1, (viewport.width-48)/target.frame.width))
+        offset = CGPoint(x: (layout.size.width/2-target.frame.midX)*scale,
+                         y: (layout.size.height/2-target.frame.midY)*scale)
+    }
+
     private var automatic: JSONMindMap
     private var shifts: [Int: CGPoint] = [:]
     private var history: [[Int: CGPoint]] = []
@@ -218,7 +270,7 @@ import PeggyCore
         ctx.translateBy(x: origin.x, y: origin.y)
         ctx.scaleBy(x: session.scale, y: session.scale)
         let visible = CGRect(origin: local(.zero), size: CGSize(width: bounds.width/session.scale, height: bounds.height/session.scale))
-        session.layout.draw(interactive: true, selected: session.selected, visible: visible)
+        session.layout.draw(interactive: true, selected: session.selected, highlights: session.highlights, visible: visible)
     }
 
     override func resetCursorRects() {
@@ -300,11 +352,35 @@ struct JSONMapPanel: View {
     @ObservedObject var page: JSONPage
     @ObservedObject var session: JSONMapSession
 
+    @FocusState private var searching: Bool
+
+    private var searchBar: some View {
+        HStack(spacing: 10) {
+            Button { searching = true } label: { Image(systemName: "magnifyingglass") }
+                .keyboardShortcut("f").actionHint("查找节点 ⌘F")
+            TextField("搜索字段名、值或 JSONPath", text: $session.search)
+                .textFieldStyle(.plain).focused($searching)
+                .onChange(of: session.search) { page.notice = "" }
+                .onSubmit { session.navigate(NSEvent.modifierFlags.contains(.shift) ? -1 : 1) }
+                .onExitCommand { session.search = ""; searching = false }
+            if !session.search.isEmpty {
+                Button { session.search = ""; searching = true } label: { Image(systemName: "xmark.circle.fill") }
+                    .actionHint("清除搜索")
+                Text(session.hits.isEmpty ? session.searchStatus : "\(session.hitIndex+1) / \(session.hits.count)")
+                    .foregroundStyle(.secondary).monospacedDigit().fixedSize()
+            }
+            Button { session.navigate(-1) } label: { Image(systemName: "chevron.up") }
+                .disabled(session.hits.isEmpty).keyboardShortcut("g", modifiers: [.command, .shift]).actionHint("上一个 ⇧⌘G")
+            Button { session.navigate(1) } label: { Image(systemName: "chevron.down") }
+                .disabled(session.hits.isEmpty).keyboardShortcut("g").actionHint("下一个 ⌘G")
+        }.buttonStyle(.plain).padding(.horizontal, 16).frame(height: 34)
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             HStack(spacing: 10) {
                 Button { page.leaveMap() } label: { Label("返回", systemImage: "chevron.left") }
-                    .keyboardShortcut(.cancelAction)
+                    .keyboardShortcut(searching ? nil : .cancelAction)
                 Menu("层级") {
                     Button("全部展开") { session.depth(0) }
                     ForEach(1...3, id: \.self) { level in
@@ -327,6 +403,8 @@ struct JSONMapPanel: View {
                 Button("保存 PNG…") { session.message = ""; page.save() }
                 Button("复制脑图") { session.message = ""; page.copyImage() }.buttonStyle(.borderedProminent)
             }.padding(.horizontal, 12).frame(height: 46)
+            Divider()
+            searchBar
             Divider()
             MapSurface(page: page, session: session).frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()

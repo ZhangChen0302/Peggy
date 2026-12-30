@@ -99,6 +99,8 @@ Filter active items with `$.items[?(@.price >= 10 && @.active == true)].name`. U
 
 Open the interactive mind map for the current tab. Zoom at the pointer with the wheel or a pinch, drag empty space or the root to pan, click the percentage to reset to 100%, or fit the map to the window. Drag a node to move its subtree. Press ⌘Z to undo or use Auto Layout to reset positions. Each tab remembers positions, collapsed branches, viewport, selection and undo history when returning from code, formatting or editing values. Changes to node paths, order or container types reset the layout. Clearing the document, closing the tab or quitting Peggy discards the saved state. Use ± to toggle a branch or choose a depth for the whole map. Click a node to copy its JSONPath and use the footer to copy its JSON value. Press Esc to return.
 
+Press ⌘F in the map to find a key, value or JSONPath such as `$.items[?(@.price > 100)].name`. The map expands the relevant branch and centers the match. Use ⌘G and ⇧⌘G for the next and previous results. Searching leaves the clipboard unchanged. Exported images omit search highlights.
+
 PNG export includes all expanded branches, even outside the viewport. Long labels are shortened. Up to 500 nodes can be displayed at once. Collapse branches if the export is too large. Check for sensitive values before sharing.
 
 <p align="center"><img src="assets/json-map.png" width="850" alt="Interactive JSON mind map" /></p>

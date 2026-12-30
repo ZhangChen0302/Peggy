@@ -149,6 +149,50 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         check(reopened.session === restored && restored.layout.cards.map(\.frame) == frames && restored.folded == session.folded, "restore node positions and folds")
         check(restored.offset == session.offset && restored.scale == session.scale && restored.selected == session.selected, "restore viewport and selection")
         check(restored.canUndo && restored.manual, "restore layout undo history")
+        let priorCopies = board.changeCount
+        reopened.board = board
+        func findKey(_ key: String, _ code: UInt16, shift: Bool = false) -> Bool {
+            let event = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: shift ? [.shift,.command] : .command,
+                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber, context: nil,
+                characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code)!
+            return panel.performKeyEquivalent(with: event)
+        }
+        let focused = findKey("f", 3)
+        await wait(180)
+        check(focused && (panel.firstResponder as? NSTextView)?.isFieldEditor == true, "focus map search via command F")
+        func findNode(_ query: String) async {
+            restored.search = query
+            for _ in 0..<100 {
+                if restored.searchStatus != "查找中…" { return }
+                await wait(20)
+            }
+            check(false, "map query timed out")
+        }
+        restored.search = "name"
+        await findNode("TIMEOUT")
+        let timeout = restored.layout.cards.first { restored.tree.nodes[$0.id].key == "timeout" }
+        check(timeout != nil && restored.hits == [timeout!.id] && restored.selected == timeout?.id, "find folded key and discard stale lookup")
+        let centered = reopened.screenRect(timeout!.frame)
+        check(abs(centered.midX-reopened.bounds.midX) < 0.01 && abs(centered.midY-reopened.bounds.midY) < 0.01, "center found node")
+        await findNode("画板")
+        check(restored.selected == leaf.id && restored.manual, "find value in moved branch")
+        await findNode("$.tools[::-1]")
+        check(restored.hits.count == 3 && restored.tree.nodes[restored.selected!].index == 2, "path search follows slice order")
+        check(findKey("g", 5, shift: true), "reverse search shortcut")
+        check(restored.hitIndex == 2 && restored.tree.nodes[restored.selected!].index == 0, "previous result wraps")
+        check(findKey("g", 5), "forward search shortcut")
+        check(restored.hitIndex == 0, "forward result wraps")
+        restored.navigate(1)
+        await wait(250)
+        check(restored.selected == leaf.id, "navigate to second match")
+        check(board.changeCount == priorCopies, "navigate without copying")
+        captureJSON("json-map-search")
+        await findNode("$[")
+        check(restored.hits.isEmpty && restored.searchStatus.contains("JSONPath"), "invalid map query")
+        await findNode("missing-field")
+        check(restored.hits.isEmpty && restored.searchStatus == "没有匹配节点", "empty map search")
+        restored.search = ""
+        check(restored.highlights.isEmpty && restored.searchStatus.isEmpty && restored.manual, "clear search keeps layout")
         page.leaveMap()
         page.replace(raw.replacingOccurrences(of: "Peggy", with: "New"))
         await wait(350)

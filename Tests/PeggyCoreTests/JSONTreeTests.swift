@@ -3,6 +3,18 @@ import PeggyCore
 
 final class JSONTreeTests: XCTestCase {
     let sample = #"{"items":[{"id":1,"name":"雨"},{"id":2,"name":"晴"}],"a.b":{"id":null},"id":12345678901234567890}"#
+    func testMapSearch() throws {
+        let tree = try JSONTree(#"{"tools":["\u753b板","OCR"],"nested":{"id":null},"active":true}"#)
+        XCTAssertEqual(try tree.mapMatches("画板"), [2])
+        XCTAssertEqual(try tree.mapMatches("ocr"), [3])
+        XCTAssertEqual(try tree.mapMatches("TOOL"), [1])
+        XCTAssertEqual(try tree.mapMatches("null"), [5])
+        XCTAssertEqual(try tree.mapMatches("true"), [6])
+        XCTAssertEqual(try tree.mapMatches("$.tools[::-1]"), [3,2])
+        XCTAssertEqual(tree.reveals(2, through: [0,1,4]), [4])
+        XCTAssertThrowsError(try tree.mapMatches("$["))
+    }
+
     func testQuery() throws {
         let tree = try JSONTree(sample)
         XCTAssertEqual(try tree.query("$.items[*].name").map(tree.value), [#""雨""#,#""晴""#])
