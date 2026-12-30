@@ -46,13 +46,13 @@ struct BoardTools: View {
                 }.help("设置最少保留的行数，挂件增多时自动扩展")
                 Button("自动") { editor.setBoard(columns: draft.columns, rows: 0) }
                     .foregroundStyle(draft.minimumRows == 0 ? accent : .secondary)
-                    .help("高度跟随内容，屏幕放不下时滚动")
+                    .actionHint("高度跟随内容，屏幕放不下时滚动")
                 Spacer(minLength: 0)
                 Button { editor.openLibrary(at: nil) } label: {
                     Image(systemName: "plus.circle.fill").font(.system(size: 18)).foregroundStyle(accent)
                 }.actionHint("挂件库")
             }
-        }.frame(maxWidth: .infinity).font(.system(size: 13, weight: .medium)).padding(.horizontal, 10)
+        }.buttonStyle(PeggyButtonStyle()).frame(maxWidth: .infinity).font(.system(size: 13, weight: .medium)).padding(.horizontal, 10)
             .frame(height: 38).background(Color.tile.opacity(0.6), in: RoundedRectangle(cornerRadius: 11))
     }
 }

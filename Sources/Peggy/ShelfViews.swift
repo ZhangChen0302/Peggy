@@ -120,7 +120,7 @@ struct ShelfTile: View {
                 Text("中转 \(shelf.current.entries.count)").font(.caption).lineLimit(1)
             }
         }.padding(size.columns == 1 ? 4 : 10).frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(Color.tile.opacity(0.65), in: RoundedRectangle(cornerRadius: 14))
+            .pegCard()
             .overlay {
                 if size.columns < 2 || size.rows == 1 {
                     ShelfPort(shelf: shelf, tray: shelf.current.id, items: shelf.current.entries, click: shelf.open)

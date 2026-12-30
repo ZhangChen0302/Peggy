@@ -77,24 +77,19 @@ final class BoardEditor: ObservableObject {
 struct HookTile: View {
     let hook: Hook
     let size: TileSize
-    var highlighted = false
     var body: some View {
         let wide = size.columns > size.rows
         let side: CGFloat = size.rows >= 2 ? (size.columns == 1 ? 48 : 64) : 38
-        let layout = wide ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 3))
+        let layout = wide ? AnyLayout(HStackLayout(spacing: 8)) : AnyLayout(VStackLayout(spacing: 5))
         layout {
-            if let symbol = hook.toolSymbol {
-                Image(systemName: symbol).font(.system(size: side * 0.58, weight: .medium))
-                    .foregroundStyle(.white).frame(width: side, height: side)
-                    .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: side * 0.26))
+            if let symbol = hook.displaySymbol {
+                PegGlyph(symbol: symbol, tint: hook.toolTint, side: side)
             } else { Image(nsImage: hook.icon).resizable().frame(width: side, height: side) }
             Text(hook.name).lineLimit(size == .single ? 1 : 2).truncationMode(.middle)
-                .font(.system(size: size.columns > 1 ? 13 : 11, weight: wide ? .medium : .regular))
+                .font(.system(size: size.columns > 1 ? 13 : 11, weight: .medium))
         }
         .padding(.horizontal, wide ? 10 : 4).frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.tile.opacity(highlighted ? 0.94 : 0.63), in: RoundedRectangle(cornerRadius: 15))
-        .overlay(RoundedRectangle(cornerRadius: 15).stroke(Color.rim.opacity(0.85)))
-        .shadow(color: .brown.opacity(0.14), radius: 2, y: 2)
+        .pegCard()
     }
 }
 
@@ -107,7 +102,6 @@ struct BoardGrid: View {
     let metrics: BoardMetrics
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var translation = CGSize.zero
-    @State private var hovered: String?
     @State private var dropIndex: Int?
     @State private var scrollOrigin: CGPoint = .zero
     private var layout: SlotLayout<Hook> { editor.edit?.draft ?? hooks.layout }
@@ -198,10 +192,10 @@ struct BoardGrid: View {
         } else {
             Button { hooks.launch(hook) } label: {
                 if hook == .awake { AwakeTile(awake: hooks.awake, size: size) }
-                else { HookTile(hook: hook, size: size, highlighted: hovered == hook.id) }
+                else { HookTile(hook: hook, size: size) }
             }.actionHint((hook.folder?.path ?? hook.name) + (hooks.shortcutTitles[hook.id].map { " · " + $0 } ?? ""))
             .modifier(HookDrop(hook: hook, hooks: hooks))
-            .onHover { hovered = $0 ? hook.id : nil }
+            .buttonStyle(PeggyButtonStyle(kind: .tile))
             .contextMenu {
                 if hook == .qr || hook.shotAction == .scanQR {
                     Button("框选识别二维码") { hooks.screenshot.start(.scanQR) }
@@ -275,7 +269,7 @@ struct BoardGrid: View {
                 .font(.system(size: 11, weight: .bold))
                 .foregroundStyle(.white)
                 .frame(width: 17, height: 17)
-                .background(Color(red: 0.41, green: 0.35, blue: 0.30), in: Circle())
+                .background(Color.paired(0x675D56, 0x49494F), in: Circle())
                 .overlay(Circle().stroke(.white, lineWidth: 1.3))
                 .shadow(color: .black.opacity(0.13), radius: 1, y: 1)
                 .frame(width: 24, height: 24).contentShape(Circle())
@@ -324,7 +318,7 @@ struct BoardGrid: View {
             let shift = lifted ? translation : .zero
             tile(entry.hook, size: size)
                 .frame(width: pitch * CGFloat(size.columns) - 10, height: line * CGFloat(size.rows) - 12)
-                .overlay(RoundedRectangle(cornerRadius: 15).stroke(selected == index ? accent : .clear, lineWidth: 2))
+                .overlay(RoundedRectangle(cornerRadius: 15, style: .continuous).stroke(selected == index ? accent : .clear, lineWidth: 2))
                 .scaleEffect(lifted && !reduceMotion ? 1.035 : 1)
                 .shadow(color: .brown.opacity(lifted ? 0.23 : 0), radius: 9, y: 5)
                 .offset(x: origin.width + shift.width, y: origin.height + shift.height)
@@ -348,21 +342,29 @@ struct BoardGrid: View {
             ZStack(alignment: .topLeading) {
                 if editor.active {
                     ForEach(0..<(count * columns), id: \.self) { index in
-                        if preview.owner(at: index) == nil || editor.target == index {
+                        if preview.owner(at: index) == nil {
                             let highlight = (dropIndex ?? editor.target ?? editor.preferred) == index
                             let size = preview.size(at: index)
                             RoundedRectangle(cornerRadius: 15)
-                                .strokeBorder(accent.opacity(highlight ? 1 : 0.45),
+                                .strokeBorder(accent.opacity(highlight ? 1 : 0.28),
                                     style: StrokeStyle(lineWidth: highlight ? 2 : 1, dash: [4, 4]))
                                 .background(highlight ? accent.opacity(0.14) : Color.tile.opacity(0.24),
                                             in: RoundedRectangle(cornerRadius: 15))
-                                .overlay(Image(systemName: "plus").foregroundStyle(accent))
+                                .overlay(Image(systemName: highlight ? "plus.circle.fill" : "plus").font(.system(size: highlight ? 20 : 14, weight: .medium)).foregroundStyle(accent.opacity(highlight ? 1 : 0.65)))
                                 .frame(width: pitch * CGFloat(size.columns) - 10, height: line * CGFloat(size.rows) - 12)
                                 .offset(offset(index))
                         }
                     }
                 }
                 tiles(preview, selected: selected)
+                if let target = editor.target, let position = preview.owner(at: target), editor.source != nil {
+                    let span = preview.size(at: position)
+                    RoundedRectangle(cornerRadius: 15, style: .continuous)
+                        .strokeBorder(accent, style: StrokeStyle(lineWidth: 2, dash: [6, 3]))
+                        .background(accent.opacity(0.10), in: RoundedRectangle(cornerRadius: 15))
+                        .frame(width: pitch * CGFloat(span.columns) - 10, height: line * CGFloat(span.rows) - 12)
+                        .offset(offset(position)).zIndex(1.5).allowsHitTesting(false)
+                }
                 if editor.active {
                     ForEach(0..<(rows * columns), id: \.self) { index in
                         hitArea(index).offset(offset(index)).offset(x: -4, y: -4).zIndex(3)

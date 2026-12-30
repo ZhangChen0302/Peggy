@@ -121,10 +121,8 @@ struct AwakeTile: View {
         let side: CGFloat = compact ? 30 : 36
         let layout = wide ? AnyLayout(HStackLayout(spacing: 9)) : AnyLayout(VStackLayout(spacing: 3))
         layout {
-            Image(systemName: active ? "cup.and.saucer.fill" : "cup.and.saucer")
-                .font(.system(size: side * 0.57, weight: .medium))
-                .foregroundStyle(.white).frame(width: side, height: side)
-                .background((active ? Color.peggyFill : Peg.awake.tint).gradient, in: RoundedRectangle(cornerRadius: side * 0.27))
+            PegGlyph(symbol: active ? "cup.and.saucer.fill" : "cup.and.saucer",
+                     tint: active ? .peggyFill : Peg.awake.tint, side: side)
             if !compact {
                 VStack(alignment: wide ? .leading : .center, spacing: 3) {
                     if wide || !active { Text("防休眠").font(.system(size: wide ? 13 : 11, weight: .medium)) }
@@ -139,7 +137,9 @@ struct AwakeTile: View {
             }
         }
         .frame(maxWidth: compact ? side : .infinity, maxHeight: compact ? side : .infinity)
-        .background(compact ? Color.clear : active ? Color.peggyAccent.opacity(0.18) : Color.tile.opacity(0.7), in: RoundedRectangle(cornerRadius: 15))
+        .background {
+            if !compact { Color.clear.pegCard(fill: active ? Color.peggyAccent.opacity(0.22) : .tile, targeted: active) }
+        }
         .contentShape(Rectangle())
     }
 }

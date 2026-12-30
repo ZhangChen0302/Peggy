@@ -72,8 +72,7 @@ struct TodoView: View {
             }
         }
         .buttonStyle(.plain).font(.system(size: 13)).foregroundStyle(ink)
-        .background(Color.paper.opacity(0.96), in: RoundedRectangle(cornerRadius: 15))
-        .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(dropActive ? accent : Color.rim.opacity(0.85)))
+        .pegCard(fill: .paper, targeted: dropActive)
         .onAppear { if quick && draft == nil { begin() } }
         .onDisappear {
             if draft != nil { focus(false) }

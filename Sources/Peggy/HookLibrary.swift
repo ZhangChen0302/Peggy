@@ -85,10 +85,7 @@ struct HookLibrary: View {
                                 let attached = editor.edit?.draft.slots.contains(hook) == true
                                 Button { editor.addHook(hook) } label: {
                                     HStack(spacing: 4) {
-                                        Image(systemName: hook.isTodo ? "checklist" : "doc.on.clipboard")
-                                            .font(.system(size: 15, weight: .semibold))
-                                            .foregroundStyle(.white).frame(width: 24, height: 24)
-                                            .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
+                                        PegGlyph(symbol: hook.isTodo ? "checklist" : "doc.on.clipboard", tint: hook.toolTint, side: 24)
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(hook.name).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.9)
                                             Text("4×2").font(.caption2).foregroundStyle(.secondary)
@@ -107,9 +104,7 @@ struct HookLibrary: View {
                                 let attached = editor.edit?.draft.slots.contains(main) == true
                                 Button { editor.addHook(main) } label: {
                                     HStack(spacing: 4) {
-                                        Image(systemName: "viewfinder").font(.system(size: 17, weight: .semibold))
-                                            .foregroundStyle(.white).frame(width: 24, height: 24)
-                                            .background(main.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
+                                        PegGlyph(symbol: "viewfinder", tint: main.toolTint, side: 24)
                                         Text("截图").font(.system(size: 12, weight: .medium)).fixedSize()
                                         Spacer(minLength: 0)
                                         Image(systemName: attached ? "checkmark" : "plus").font(.caption).foregroundStyle(accent)
@@ -127,9 +122,7 @@ struct HookLibrary: View {
                             let placed = editor.edit?.draft.slots.contains(.canvas) == true
                             Button { editor.addHook(.canvas) } label: {
                                 HStack(spacing: 5) {
-                                    Image(systemName: "rectangle.on.rectangle").font(.system(size: 15, weight: .semibold))
-                                        .foregroundStyle(.white).frame(width: 24, height: 24)
-                                        .background(Peg.canvas.tint.gradient, in: RoundedRectangle(cornerRadius: 8))
+                                    PegGlyph(symbol: "rectangle.on.rectangle", tint: Peg.canvas.tint, side: 24)
                                     Text("画板").font(.system(size: 12, weight: .medium)).fixedSize()
                                     Spacer(minLength: 0)
                                     Image(systemName: placed ? "checkmark" : "plus").font(.caption).foregroundStyle(accent)
@@ -143,9 +136,7 @@ struct HookLibrary: View {
                                     let placed = editor.edit?.draft.slots.contains(hook) == true
                                     Button { editor.addHook(hook) } label: {
                                         HStack(spacing: 4) {
-                                            Image(systemName: hook.toolSymbol!).font(.system(size: 14, weight: .semibold))
-                                                .foregroundStyle(.white).frame(width: 24, height: 24)
-                                                .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
+                                            PegGlyph(symbol: hook.toolSymbol!, tint: hook.toolTint, side: 24)
                                             Text(hook.name).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
                                             Spacer(minLength: 0)
                                             Image(systemName: placed ? "checkmark" : "plus").font(.caption).foregroundStyle(accent)
@@ -168,6 +159,7 @@ struct HookLibrary: View {
                     .background(Color.tile.opacity(0.75), in: RoundedRectangle(cornerRadius: 11))
             }
         }
+        .buttonStyle(PeggyButtonStyle(kind: .shortcut))
         .padding(16).frame(width: 240)
         .background(Color.tile.opacity(0.36))
         .onAppear {

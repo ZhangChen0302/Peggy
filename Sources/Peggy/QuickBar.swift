@@ -21,7 +21,6 @@ struct QuickBar: View {
     let todoOpen: () -> Void
     let expand: () -> Void
     let settings: () -> Void
-    @State private var hovered: String?
     private let ink = Color.peggyInk
     private var orange: Color { .peggyAccent }
 
@@ -36,15 +35,11 @@ struct QuickBar: View {
             Group {
                 if hook == .awake { AwakeTile(awake: hooks.awake, size: nil) }
                 else if let symbol = hook.toolSymbol {
-                    Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.white).frame(width: 30, height: 30)
-                        .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
+                    PegGlyph(symbol: symbol, tint: hook.toolTint, side: 30)
                 } else if hook.isTodo {
                     TodoBadge(store: hooks.todos)
                 } else if hook.isClipboard {
-                    Image(systemName: "doc.on.clipboard").font(.system(size: 17, weight: .semibold))
-                        .foregroundStyle(.white).frame(width: 30, height: 30)
-                        .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
+                    PegGlyph(symbol: "doc.on.clipboard", tint: hook.toolTint, side: 30)
                 } else {
                     Image(nsImage: hook.icon).resizable().frame(width: 34, height: 34)
                         .overlay(alignment: .bottomTrailing) {
@@ -58,12 +53,10 @@ struct QuickBar: View {
                 }
             }
                 .frame(width: 40, height: 40)
-                .background(Color.tile.opacity(hovered == hook.id ? 0.93 : 0.45), in: RoundedRectangle(cornerRadius: 12))
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .modifier(HookDrop(hook: hook, hooks: hooks))
         .onHover { inside in
-            hovered = inside ? hook.id : nil
             if hook.isWidget && hook != .shelf { hoverWidget(inside, hook) }
         }
         .accessibilityLabel(hook.name)
@@ -80,27 +73,22 @@ struct QuickBar: View {
         let items = hooks.quickItems
         stack {
             Button(action: expand) {
-                VStack(spacing: 4) {
-                    ForEach(0..<2) { row in
-                        HStack(spacing: 4) {
-                            ForEach(0..<3) { column in
-                                Circle().fill(row == 0 && column == 2 ? orange : ink).frame(width: 5, height: 5)
-                            }
-                        }
-                    }
-                }.frame(width: 44, height: 42).contentShape(Rectangle())
+                PeggyMark().frame(width: vertical ? 44 : 42, height: vertical ? 42 : 44).contentShape(Rectangle())
             }.actionHint("展开洞洞板").accessibilityLabel("展开洞洞板")
             if !items.isEmpty {
-                ScrollView(vertical ? .vertical : .horizontal) {
+                ViewThatFits(in: vertical ? .vertical : .horizontal) {
                     stack { ForEach(items) { item($0) } }
-                }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+                    ScrollView(vertical ? .vertical : .horizontal) {
+                        stack { ForEach(items) { item($0) } }
+                    }.scrollIndicators(.hidden).scrollBounceBehavior(.basedOnSize)
+                }
             }
             Button(action: settings) {
                 Image(systemName: "gearshape").font(.system(size: 16, weight: .medium))
-                    .frame(width: 44, height: 42).contentShape(Rectangle())
+                    .frame(width: vertical ? 44 : 42, height: vertical ? 42 : 44).contentShape(Rectangle())
             }.actionHint("快捷栏设置").accessibilityLabel("快捷栏设置")
         }
-        .buttonStyle(.plain).foregroundStyle(ink).padding(6)
+        .buttonStyle(PeggyButtonStyle(kind: .shortcut)).foregroundStyle(ink).padding(6)
         .background { BoardFinish() }.tint(Color.peggyAccent)
         .overlay(RoundedRectangle(cornerRadius: BoardView.cornerRadius, style: .circular).strokeBorder(Color.rim.opacity(0.75)))
         .clipShape(RoundedRectangle(cornerRadius: BoardView.cornerRadius, style: .circular))
@@ -111,11 +99,7 @@ private struct TodoBadge: View {
     @ObservedObject var store: TodoStore
     var body: some View {
         let count = store.items.lazy.filter { !$0.completed }.count
-        Image(systemName: "checklist")
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundStyle(.white)
-            .frame(width: 30, height: 30)
-            .background(Peg.todo.tint.gradient, in: RoundedRectangle(cornerRadius: 8))
+        PegGlyph(symbol: "checklist", tint: Peg.todo.tint, side: 30)
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
                     Text(count > 99 ? "99+" : String(count))

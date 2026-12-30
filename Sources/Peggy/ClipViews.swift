@@ -122,8 +122,7 @@ struct ClipTile: View {
                 }.padding(.horizontal, 11).padding(.vertical, 9)
             }
         }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(cocoa)
-            .background(ivory, in: RoundedRectangle(cornerRadius: 15))
-            .overlay(RoundedRectangle(cornerRadius: 15).strokeBorder(Color.rim.opacity(0.9)))
+            .pegCard(fill: ivory)
     }
 }
 

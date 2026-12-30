@@ -25,6 +25,21 @@ func checkAppearance(_ drawer: Drawer, _ hooks: Hooks, _ settings: BoardSettings
     hooks.save(SlotLayout(tools))
     hooks.place(.clipboard, onBoard: true)
     hooks.place(.todo, onBoard: true)
+    drawer.applyMode(.persistent)
+    await wait()
+    guard let strip = drawer.bar else { exit(4) }
+    _ = try capture(strip, "quick")
+    check(strip.frame.size == QuickBar.size(count: hooks.quickItems.count,
+        vertical: strip.frame.width == 56, visible: drawer.screen.visibleFrame.size), "quick bar fitted to its tools")
+    drawer.applyMode(.board)
+    let top = Drawer(screen: drawer.screen, edge: .top, hooks: hooks, neighbors: [])
+    top.applyMode(.persistent)
+    await wait()
+    guard let horizontal = top.bar else { exit(4) }
+    _ = try capture(horizontal, "quick-top")
+    check(horizontal.frame.size == QuickBar.size(count: hooks.quickItems.count,
+        vertical: false, visible: drawer.screen.visibleFrame.size), "horizontal quick bar fitted to its tools")
+    top.hide(immediate: true)
     drawer.show()
     drawer.setPinned(true)
     hooks.history.open()

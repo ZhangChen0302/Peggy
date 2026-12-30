@@ -20,6 +20,11 @@ struct Hook: Identifiable, Equatable {
     static let typeTranslation = Hook(id: "inputTranslation", name: "输入翻译", symbol: "keyboard")
     var isTranslation: Bool { self == .translate || self == .typeTranslation }
     var toolTint: Color { Peg.owner(id)?.tint ?? .peggyFill }
+    var displaySymbol: String? {
+        if isTodo { return "checklist" }
+        if isClipboard { return "doc.on.clipboard" }
+        return toolSymbol
+    }
     var toolSymbol: String? {
         if self == .qr { return "qrcode" }
         if self == .json { return "curlybraces" }
@@ -343,41 +348,36 @@ struct BoardView: View {
 
     private var board: some View {
         VStack(spacing: 14) {
-            HStack(spacing: 10) {
-                VStack(spacing: 3) {
-                    ForEach(0..<2) { row in
-                        HStack(spacing: 3) {
-                            ForEach(0..<3) { col in
-                                Circle().fill(row == 0 && col == 2 ? accent : ink).frame(width: 6, height: 6)
-                            }
-                        }
-                    }
-                }
-                Text("Peggy").font(.system(size: 20, weight: .semibold, design: .rounded))
-                Spacer()
+            HStack(spacing: 6) {
+                PeggyMark()
+                Text("Peggy").font(.system(size: 19, weight: .bold, design: .rounded))
+                Spacer(minLength: 4)
                 if let edit = editor.edit {
                     Button { editor.undo() } label: { Image(systemName: "arrow.uturn.backward").frame(width: 22, height: 26) }
                         .actionHint("撤销 ⌘Z").disabled(!edit.canUndo)
                     Button { editor.redo() } label: { Image(systemName: "arrow.uturn.forward").frame(width: 22, height: 26) }
                         .actionHint("重做 ⇧⌘Z").disabled(!edit.canRedo)
-                    Button("取消") { finish(false) }.actionHint("放弃布局修改")
-                    Button("完成") { finish(true) }.actionHint("保存布局")
-                        .foregroundStyle(Color.onAccent).padding(.horizontal, 12).padding(.vertical, 5)
-                        .background(accent, in: Capsule())
+                    Button { finish(false) } label: { Text("取消").padding(.horizontal, 7).frame(height: 26) }
+                        .actionHint("放弃布局修改")
+                    Button { finish(true) } label: { Text("完成").padding(.horizontal, 12).frame(height: 26) }
+                        .buttonStyle(PeggyButtonStyle(kind: .primary)).actionHint("保存布局")
                 } else {
-                    Button(action: WindowList.show) {
-                        Image(systemName: "macwindow.on.rectangle").frame(width: 24, height: 26)
-                    }.actionHint("已打开的窗口")
-                    Button(action: begin) { Image(systemName: "square.and.pencil").frame(width: 24, height: 26) }
-                        .actionHint("编辑布局").disabled(hooks.editor != nil)
-                    Button(action: togglePin) {
-                        Image(systemName: pin.value ? "pin.fill" : "pin")
-                            .foregroundStyle(pin.value ? accent : ink).frame(width: 26, height: 26)
-                    }.actionHint(pin.value ? "取消固定" : "固定到当前屏幕")
+                    HStack(spacing: 3) {
+                        Button(action: WindowList.show) {
+                            Image(systemName: "macwindow.on.rectangle").frame(width: 30, height: 26)
+                        }.actionHint("已打开的窗口")
+                        Button(action: begin) { Image(systemName: "square.and.pencil").frame(width: 30, height: 26) }
+                            .actionHint("编辑布局").disabled(hooks.editor != nil)
+                        Button(action: togglePin) {
+                            Image(systemName: pin.value ? "pin.fill" : "pin")
+                                .foregroundStyle(pin.value ? accent : ink).frame(width: 30, height: 26)
+                        }.buttonStyle(PeggyButtonStyle(selected: pin.value)).actionHint(pin.value ? "取消固定" : "固定到当前屏幕")
+                    }.padding(.horizontal, 4)
+                        .background(Color.tile.opacity(0.54), in: Capsule())
                     Button(action: settings) { Image(systemName: "gearshape").frame(width: 26, height: 26) }.actionHint("停靠与触边设置")
                     Button(action: close) { Image(systemName: "xmark").frame(width: 24, height: 26) }.actionHint("收起")
                 }
-            }.font(.system(size: 15, weight: .medium))
+            }.font(.system(size: 14, weight: .medium)).buttonStyle(PeggyButtonStyle())
             BoardGrid(editor: editor, hooks: hooks, todoFocus: todoFocus, begin: begin, accent: accent, metrics: metrics)
             if let edit = editor.edit {
                 BoardTools(editor: editor, draft: edit.draft, accent: accent)
@@ -390,12 +390,19 @@ struct BoardView: View {
                     begin()
                     if editor.active { editor.openLibrary(at: nil) }
                 } label: {
-                    Label(hooks.editor != nil ? "正在另一块屏幕编辑" : hooks.notice ?? (targeting ? "松开添加挂钩" : "添加挂件 · 可拖入应用、文件或文件夹"), systemImage: hooks.notice == HookAction.permissionMessage ? "hand.raised" : "plus.circle")
-                        .font(.system(size: 12, weight: .medium))
-                        .frame(maxWidth: .infinity).frame(height: 38)
-                        .background(Color.tile.opacity(0.58), in: RoundedRectangle(cornerRadius: 11))
-                        .overlay(RoundedRectangle(cornerRadius: 11).stroke(accent.opacity(targeting ? 1 : 0.42), style: StrokeStyle(lineWidth: 1, dash: [4, 4])))
-                }.actionHint(hooks.notice ?? "打开挂件库").disabled(hooks.editor != nil)
+                    HStack(spacing: 6) {
+                        Image(systemName: hooks.notice == HookAction.permissionMessage ? "hand.raised" : "plus.circle.fill")
+                            .foregroundStyle(accent).font(.system(size: 15))
+                        Text(hooks.editor != nil ? "正在另一块屏幕编辑" : hooks.notice ?? (targeting ? "松开添加挂钩" : "添加挂件"))
+                            .font(.system(size: 13, weight: .semibold))
+                        if hooks.editor == nil && hooks.notice == nil && !targeting {
+                            Text("或拖入应用、文件和文件夹").font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    .frame(maxWidth: .infinity).frame(height: 38)
+                    .background(targeting ? accent.opacity(0.16) : Color.tile.opacity(0.45), in: RoundedRectangle(cornerRadius: 11))
+                    .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(accent.opacity(targeting ? 1 : 0.32), style: StrokeStyle(lineWidth: 1, dash: [5, 4])))
+                }.buttonStyle(PeggyButtonStyle(kind: .shortcut)).actionHint(hooks.notice ?? "打开挂件库").disabled(hooks.editor != nil)
             }
         }
         .padding(16)

@@ -36,6 +36,13 @@ PEGGY_UNIVERSAL=1 ./scripts/package-dmg.sh
 
 > 重新构建前，请先从菜单栏退出正在运行的 Peggy 实例。
 
+## 洞洞板界面规范
+
+- 复用 [PeggyControls.swift](Sources/Peggy/PeggyControls.swift) 中的组件。工具图标用 `PegGlyph`，挂件库、快捷栏、单格卡片分别使用 24、30、38 pt。颜色由挂件决定，用户选择的强调色用于选中、固定和拖放反馈。
+- 卡片使用 `pegCard`，圆角 15 pt。标题栏和编辑工具使用 `PeggyButtonStyle`。图标按钮用 `actionHint` 说明操作，保留键盘捷径。悬停和按压不改变布局，遵循系统的「减少动态效果」设置。
+- 快捷栏工具位为 44 pt，两端操作沿排列方向各占 42 pt。内容放得下时不滚动。板面网格尺寸以 `BoardMetrics` 为准，拖放提示不能遮挡命中区域。
+- 修改后用 `--smoke-test --appearance-only` 检查浅色、深色、主题切换和横竖快捷栏，用 `--smoke-test --layout-only` 检查选择、换位、缩放和撤销。
+
 ## 提交规范
 
 - 请从 `main` 拉取功能或修复分支（如 `feat/xxx`、`fix/xxx`）。

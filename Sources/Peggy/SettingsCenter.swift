@@ -59,9 +59,8 @@ struct PegManager: View {
                 HStack(spacing: 12) {
                     Image(systemName: expanded ? "chevron.down" : "chevron.right")
                         .font(.caption.bold()).foregroundStyle(.secondary).frame(width: 12)
-                    Image(nsImage: peg.hooks[0].icon).renderingMode(.template).resizable().scaledToFit()
-                        .frame(width: 19, height: 19).foregroundStyle(.white).frame(width: 34, height: 34)
-                        .background((on ? peg.tint : .gray).gradient, in: RoundedRectangle(cornerRadius: 9))
+                    PegGlyph(symbol: peg.hooks[0].displaySymbol ?? "square.grid.2x2",
+                             tint: on ? peg.tint : .gray, side: 34)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(peg.title).font(.headline)
                         Text(peg.detail).foregroundStyle(.secondary).font(.callout).fixedSize(horizontal: false, vertical: true)
