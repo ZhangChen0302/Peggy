@@ -48,7 +48,11 @@ import PeggyCore
         hitIndex = (hitIndex + step + hits.count) % hits.count
         let id = hits[hitIndex]
         let expanded = tree.reveals(id, through: folded)
-        if expanded != folded && !rebuild(expanded) {
+        var pages = starts
+        for (parent, slot) in tree.ancestors(of: id) where tree.nodes[parent].children.count > JSONMindMap.batch && pages[parent] != JSONMindMap.allItems {
+            pages[parent] = slot / JSONMindMap.batch * JSONMindMap.batch
+        }
+        if (expanded != folded || pages != starts) && !rebuild(expanded, pages: pages) {
             selected = nil
             return
         }
@@ -59,6 +63,28 @@ import PeggyCore
         scale = min(max(scale, 1), max(1, (viewport.width-48)/target.frame.width))
         offset = CGPoint(x: (layout.size.width/2-target.frame.midX)*scale,
                          y: (layout.size.height/2-target.frame.midY)*scale)
+    }
+
+    private(set) var starts: [Int: Int] = [:]
+    var paged: [Int] {
+        layout.cards.compactMap { card in
+            tree.nodes[card.id].children.count > JSONMindMap.batch && !folded.contains(card.id) ? card.id : nil
+        }
+    }
+
+    func showPage(_ id: Int, start: Int) {
+        let children = tree.nodes[id].children
+        let first = start == JSONMindMap.allItems ? 0 : start
+        guard children.indices.contains(first), first % JSONMindMap.batch == 0 else { return }
+        var pages = starts
+        pages[id] = start
+        guard rebuild(folded, pages: pages),
+              let target = layout.cards.first(where: { $0.id == children[first] }) else { return }
+        selected = id
+        fitting = false
+        scale = 1
+        offset = CGPoint(x: layout.size.width/2-target.frame.midX,
+                         y: layout.size.height/2-target.frame.minY-viewport.height/2+28)
     }
 
     private var automatic: JSONMindMap
@@ -80,6 +106,7 @@ import PeggyCore
     // Node IDs are preorder indices. Reuse them only for the same ordered structure.
     struct Snapshot {
         let structure: [(path: String, container: Character?)]
+        let starts: [Int: Int]
         let shifts: [Int: CGPoint]
         var history: [Change]
         let folded: Set<Int>
@@ -95,7 +122,7 @@ import PeggyCore
 
     func snapshot() -> Snapshot {
         Snapshot(structure: tree.nodes.map { ($0.path, $0.container) },
-                 shifts: shifts, history: history, folded: folded, selected: selected,
+                 starts: starts, shifts: shifts, history: history, folded: folded, selected: selected,
                  scale: scale, offset: offset, fitting: fitting)
     }
 
@@ -103,7 +130,8 @@ import PeggyCore
         self.tree = tree
         self.dark = dark
         if let saved, saved.matches(tree),
-           let map = JSONMindMap.layout(tree, dark: dark, folded: saved.folded) {
+           let map = JSONMindMap.layout(tree, dark: dark, folded: saved.folded, starts: saved.starts) {
+            starts = saved.starts
             automatic = map
             layout = map.positioned(saved.shifts)
             folded = saved.folded
@@ -115,17 +143,13 @@ import PeggyCore
             fitting = saved.fitting
             return
         }
-        for level in [0,3,2,1] {
-            let folds = Self.folds(tree, level)
-            if let map = JSONMindMap.layout(tree, dark: dark, folded: folds) {
-                automatic = map
-                layout = map
-                folded = folds
-                if level > 0 { message = "节点较多，已折叠至第 \(level) 层" }
-                return
-            }
-        }
-        return nil
+        let folds = tree.nodes.count > 500
+            ? Set(tree.nodes.lazy.filter { $0.depth >= 2 && !$0.children.isEmpty }.map(\.id))
+            : Set<Int>()
+        guard let map = JSONMindMap.layout(tree, dark: dark, folded: folds) else { return nil }
+        automatic = map
+        layout = map
+        folded = folds
     }
 
     func fit() {
@@ -157,11 +181,13 @@ import PeggyCore
         _ = rebuild(folded)
     }
 
-    private func rebuild(_ folds: Set<Int>) -> Bool {
-        guard let next = JSONMindMap.layout(tree, dark: dark, folded: folds) else {
-            message = "最多显示 500 个节点，请先折叠其他分支"
+    private func rebuild(_ folds: Set<Int>, pages: [Int: Int]? = nil) -> Bool {
+        let nextPages = pages ?? starts
+        guard let next = JSONMindMap.layout(tree, dark: dark, folded: folds, starts: nextPages) else {
+            message = "脑图布局失败"
             return false
         }
+        starts = nextPages
         automatic = next
         layout = next.positioned(shifts)
         folded = folds
@@ -247,6 +273,10 @@ import PeggyCore
         let old = layout.size
         guard card.toggle != nil, rebuild(folded.symmetricDifference([card.id])),
               let updated = layout.cards.first(where: { $0.id == card.id }) else { return }
+        if !folded.contains(card.id), tree.nodes[card.id].children.count > JSONMindMap.batch {
+            showPage(card.id, start: starts[card.id] ?? 0)
+            return
+        }
         selected = card.id
         // Keep the disclosure button under the pointer as siblings reflow.
         pan(CGPoint(x: (card.frame.maxX-updated.frame.maxX+(layout.size.width-old.width)/2)*scale,
@@ -400,6 +430,7 @@ struct JSONMapPanel: View {
     @ObservedObject var page: JSONPage
     @ObservedObject var session: JSONMapSession
 
+    @State private var fullText = false
     @FocusState private var searching: Bool
 
     private var searchBar: some View {
@@ -453,6 +484,7 @@ struct JSONMapPanel: View {
             }.padding(.horizontal, 12).frame(height: 46)
             Divider()
             searchBar
+            if !session.paged.isEmpty { JSONMapPager(session: session) }
             Divider()
             MapSurface(page: page, session: session).frame(maxWidth: .infinity, maxHeight: .infinity)
             Divider()
@@ -462,6 +494,17 @@ struct JSONMapPanel: View {
                         .lineLimit(1).truncationMode(.middle)
                     if session.tree.nodes[id].key != nil || session.tree.nodes[id].container == nil {
                         Button("编辑") { session.beginEdit(id) }
+                    }
+                    if session.layout.cards.first(where: { $0.id == id })?.shortened == true {
+                        Button("查看全文") { fullText = true }
+                            .popover(isPresented: $fullText) {
+                                ScrollView {
+                                    VStack(alignment: .leading, spacing: 10) {
+                                        Text(session.tree.nodes[id].path).bold()
+                                        Text(session.tree.value(id))
+                                    }.textSelection(.enabled).padding()
+                                }.frame(width: 460, height: 300)
+                            }
                     }
                     Button("复制路径") { page.copy(session.tree.nodes[id].path) }
                     Button("复制值") { page.copy(session.tree.value(id)) }
@@ -479,7 +522,7 @@ struct JSONMapPanel: View {
                 GeometryReader { proxy in
                     let anchor = session.editAnchor
                     let x = anchor.x * proxy.size.width
-                    let y = 81 + anchor.y * max(0, proxy.size.height - 120)
+                    let y = proxy.size.height - 39 - (1-anchor.y)*session.viewport.height
                     let side = x < proxy.size.width/2 ? x+240 : x-240
                     Color.black.opacity(0.07).contentShape(Rectangle())
                         .onTapGesture { session.editing = nil }
@@ -491,6 +534,53 @@ struct JSONMapPanel: View {
                                   y: min(proxy.size.height-155, max(155, y)))
                 }
             }
+        }
+    }
+}
+
+private struct JSONMapPager: View {
+    @ObservedObject var session: JSONMapSession
+    var body: some View {
+        let parents = session.paged
+        let current = session.selected.flatMap { id in
+            parents.contains(id) ? id : session.tree.ancestors(of: id).first { parents.contains($0.parent) }?.parent
+        } ?? parents.first
+        if let id = current {
+            let count = session.tree.nodes[id].children.count
+            let start = session.starts[id] ?? 0
+            let batch = JSONMindMap.batch
+            let all = start == JSONMindMap.allItems
+            HStack(spacing: 12) {
+                if parents.count > 1 {
+                    Menu("选择分支") {
+                        ForEach(parents, id: \.self) { key in
+                            Button(session.tree.nodes[key].path) {
+                                session.showPage(key, start: session.starts[key] ?? 0)
+                            }
+                        }
+                    }.fixedSize()
+                }
+                Text(session.tree.nodes[id].path).lineLimit(1).truncationMode(.middle)
+                Spacer()
+                Button("收起分支") {
+                    if let card = session.layout.cards.first(where: { $0.id == id }) {
+                        session.toggle(card)
+                        session.fit()
+                    }
+                }
+                Text(all ? "共 \(count) 项" : "共 \(count) 项 · 导出当前页").foregroundStyle(.secondary)
+                Button { session.showPage(id, start: start-batch) } label: { Image(systemName: "chevron.left") }
+                    .disabled(all || start == 0).actionHint("上一页")
+                Menu(all ? "全部" : "\(start+1)–\(min(count, start+batch))") {
+                    Button("显示全部 \(count) 项") { session.showPage(id, start: JSONMindMap.allItems) }
+                    Divider()
+                    ForEach(Array(stride(from: 0, to: count, by: batch)), id: \.self) { i in
+                        Button("\(i+1)–\(min(count, i+batch))") { session.showPage(id, start: i) }
+                    }
+                }.fixedSize()
+                Button { session.showPage(id, start: start+batch) } label: { Image(systemName: "chevron.right") }
+                    .disabled(all || start+batch >= count).actionHint("下一页")
+            }.font(.caption).padding(.horizontal, 14).frame(height: 32)
         }
     }
 }

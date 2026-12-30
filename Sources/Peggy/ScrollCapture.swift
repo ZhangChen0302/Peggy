@@ -255,7 +255,7 @@ final class ScrollCapture: NSObject {
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let target = content.displays.first(where: { $0.displayID == display }) else { cancel(); return }
-                let filter = SCContentFilter(display: target, excludingApplications: content.applications.filter { $0.processID == getpid() }, exceptingWindows: [])
+                let filter = peggyCaptureFilter(content, display: target)
                 if #available(macOS 14.2, *) { filter.includeMenuBar = true }
                 let config = SCStreamConfiguration()
                 config.width = first.width

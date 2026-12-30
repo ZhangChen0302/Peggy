@@ -240,8 +240,45 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         let folded = page.map?.layout.image()
         page.map = nil
         check((folded?.width ?? 0) < 1000 && folded != nil, "fold mind map branches")
-        let huge = try! JSONTree("[" + Array(repeating: "1", count: 501).joined(separator: ",") + "]")
-        check(JSONMapSession(huge, dark: true) == nil, "oversize map fails without clipping")
+        check(JSONWindow.captureIDs.contains(CGWindowID(panel.windowNumber)), "JSON panel included in capture filter")
+        let items = (0..<799).map { "\"示例节点 \($0)\"" }.joined(separator: ",")
+        let title = String(repeating: "业务中断诊断与异常分析示例", count: 5)
+        let large = JSONPage("Large")
+        large.replace("{\"source\":\"\(title)\",\"categories\":{\"LINK_DOWN\":[\(items)]}}")
+        for _ in 0..<100 {
+            if !large.busy { break }
+            await wait(20)
+        }
+        large.render()
+        guard let graph = large.map else { exit(7) }
+        graph.viewport = CGSize(width: 940, height: 430)
+        graph.fit()
+        let sourceCard = graph.layout.cards[1]
+        check(sourceCard.detail.string.contains(title) && sourceCard.detailHeight > 30 && !sourceCard.shortened, "wrap long Chinese node without truncating")
+        check(graph.layout.image() != nil && sourceCard.frame.maxY < graph.layout.cards[2].frame.minY, "wrapped cards have export space")
+        let group = graph.layout.cards[3]
+        try! graph.layout.image()!.shotPNG!.write(to: URL(fileURLWithPath: ".build/json-wrap.png"))
+        graph.toggle(group)
+        check(graph.paged == [group.id] && graph.layout.cards.count == JSONMindMap.batch+4, "expand 799 items on demand")
+        graph.showPage(group.id, start: JSONMindMap.allItems)
+        check(graph.layout.cards.count == 803 && graph.layout.cards.last?.id == 802, "display all 799 nodes beyond old cap")
+        graph.showPage(group.id, start: 40)
+        check(graph.tree.nodes[graph.layout.cards.last!.id].index == 79, "second page uses original indices")
+        graph.search = "$.categories.LINK_DOWN[798]"
+        for _ in 0..<100 {
+            if graph.searchStatus != "查找中…" { break }
+            await wait(20)
+        }
+        check(graph.starts[group.id] == 760 && graph.selected == graph.tree.nodes.last?.id, "search reveals last page")
+        large.leaveMap()
+        large.render()
+        check(large.map?.starts[group.id] == 760 && large.map?.layout.cards.last?.id == graph.selected, "restore current branch page")
+        tool.pages.append(large)
+        tool.index = tool.pages.count-1
+        await wait(350)
+        captureJSON("json-paged")
+        tool.close(large)
+        await wait(200)
         let formatted = page.source
         page.refresh(.escape)
         await wait(300)

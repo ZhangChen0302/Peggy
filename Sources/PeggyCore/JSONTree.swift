@@ -99,6 +99,17 @@ public struct JSONTree: Sendable {
         nodes.compactMap { $0.key?.localizedCaseInsensitiveContains(text) == true ? $0.id : nil }
     }
 
+    /// Each ancestor and the slot on the path to the target, nearest first.
+    public func ancestors(of id: Int) -> [(parent: Int, slot: Int)] {
+        var child = id
+        var result: [(Int, Int)] = []
+        for node in nodes[..<id].reversed() where node.end > id {
+            if let slot = node.children.firstIndex(of: child) { result.append((node.id, slot)) }
+            child = node.id
+        }
+        return result
+    }
+
     public func reveals(_ id: Int, through folded: Set<Int>) -> Set<Int> {
         folded.filter { $0 >= id || nodes[$0].end <= id }
     }

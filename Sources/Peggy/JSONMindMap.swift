@@ -15,10 +15,16 @@ import PeggyCore
         let tint: NSColor
         let title: NSAttributedString
         let detail: NSAttributedString
+        let titleHeight: CGFloat
+        let detailHeight: CGFloat
+        let shortened: Bool
         var frame: CGRect
     }
 
-    static func layout(_ tree: JSONTree, dark: Bool, folded: Set<Int>) -> JSONMindMap? {
+    static let batch = 40
+    static let allItems = -1
+
+    static func layout(_ tree: JSONTree, dark: Bool, folded: Set<Int>, starts: [Int: Int] = [:]) -> JSONMindMap? {
         func color(_ rgb: Int) -> NSColor {
             NSColor(srgbRed: CGFloat(rgb >> 16)/255, green: CGFloat(rgb >> 8 & 255)/255,
                     blue: CGFloat(rgb & 255)/255, alpha: 1)
@@ -29,8 +35,8 @@ import PeggyCore
         let ink = color(dark ? 0xf3f6ff : 0x1c2b43)
         func label(_ text: String, _ font: NSFont, _ tint: NSColor) -> NSAttributedString {
             let style = NSMutableParagraphStyle()
-            style.lineBreakMode = .byTruncatingTail
-            let prefix = text.prefix(160)
+            style.lineBreakMode = .byCharWrapping
+            let prefix = text.prefix(1024)
             let line = prefix.components(separatedBy: .newlines).joined(separator: " ")
             return NSAttributedString(string: line + (prefix.endIndex == text.endIndex ? "" : "…"),
                                       attributes: [.font: font, .foregroundColor: tint, .paragraphStyle: style])
@@ -40,33 +46,47 @@ import PeggyCore
         var cursor: CGFloat = 28
         // Reserve a vertical slot for each visible leaf. Parents span their child centers.
         func visit(_ id: Int, parent: Int?, tint: NSColor) -> CGFloat? {
-            guard cards.count < 500 else { return nil }
             let node = tree.nodes[id]
             let root = parent == nil
             let name = node.key ?? node.index.map { "[\($0)]" } ?? "JSON"
             let count = node.children.count
-            let info = node.container.map { $0 == "{" ? "{ \(count) }" : "[ \(count) ]" } ?? tree.value(id)
+            let all = starts[id] == allItems
+            let start = all ? 0 : starts[id] ?? 0
+            let end = all ? count : min(count, start + batch)
+            var info = node.container.map { $0 == "{" ? "{ \(count) }" : "[ \(count) ]" } ?? tree.value(id)
+            if !all && count > batch && !folded.contains(id) { info += "  ·  \(start+1)–\(end)" }
             let title = label(name.isEmpty ? "\"\"" : name, .systemFont(ofSize: root ? 19 : 15, weight: .semibold), root ? .white : ink)
             let detail = label(info, .monospacedSystemFont(ofSize: 13, weight: .medium), root ? .white : tint)
-            let width = min(308, max(96, ceil(max(title.size().width, detail.size().width)) + 32))
+            let width = min(400, max(96, ceil(max(title.size().width, detail.size().width)) + 36))
+            func measured(_ text: NSAttributedString) -> CGFloat {
+                ceil(text.boundingRect(with: CGSize(width: width-32, height: .greatestFiniteMagnitude),
+                                       options: [.usesLineFragmentOrigin, .usesFontLeading]).height)
+            }
+            let th = measured(title), dh = measured(detail)
+            let height = max(root ? 68 : 56, th + dh + 20)
+            let shortened = name.prefix(1024).endIndex != name.endIndex || info.prefix(1024).endIndex != info.endIndex
             if widths.count == node.depth { widths.append(0) }
             widths[node.depth] = max(widths[node.depth], width)
             let index = cards.count
             cards.append(Card(id: id, toggle: count == 0 ? nil : folded.contains(id) ? "+" : "−", parent: parent, level: node.depth, tint: tint, title: title, detail: detail,
-                              frame: CGRect(x: 0, y: 0, width: width, height: root ? 68 : 56)))
+                              titleHeight: th, detailHeight: dh, shortened: shortened,
+                              frame: CGRect(x: 0, y: 0, width: width, height: height)))
+            let top = cursor
             let center: CGFloat
             if count == 0 || folded.contains(id) {
-                center = cursor + 34
-                cursor += 76
+                center = cursor + height/2
+                cursor += height + 20
             } else {
                 var first: CGFloat?
                 var last: CGFloat = 0
-                for (i, child) in node.children.enumerated() {
+                for i in start..<end {
+                    let child = node.children[i]
                     guard let y = visit(child, parent: index, tint: root ? palette[i % palette.count] : tint) else { return nil }
                     if first == nil { first = y }
                     last = y
                 }
-                center = ((first ?? last) + last)/2
+                center = max(top + height/2, ((first ?? last) + last)/2)
+                cursor = max(cursor, center + height/2 + 20)
             }
             cards[index].frame.origin.y = center - cards[index].frame.height/2
             return center
@@ -173,8 +193,10 @@ import PeggyCore
                 card.tint.setFill()
                 NSBezierPath(ovalIn: CGRect(x: end.x-3, y: end.y-3, width: 6, height: 6)).fill()
             }
-            card.title.draw(in: CGRect(x: r.minX+16, y: r.midY-(root ? 24 : 20), width: r.width-31, height: 24))
-            card.detail.draw(in: CGRect(x: r.minX+16, y: r.midY+3, width: r.width-31, height: 20))
+            let top = r.midY - (card.titleHeight + card.detailHeight + 4)/2
+            let options: NSString.DrawingOptions = [.usesLineFragmentOrigin, .usesFontLeading]
+            card.title.draw(with: CGRect(x: r.minX+16, y: top, width: r.width-32, height: card.titleHeight+1), options: options)
+            card.detail.draw(with: CGRect(x: r.minX+16, y: top+card.titleHeight+4, width: r.width-32, height: card.detailHeight+1), options: options)
             if interactive, let toggle = card.toggle {
                 let ring = NSBezierPath(ovalIn: card.handle)
                 paper.setFill()

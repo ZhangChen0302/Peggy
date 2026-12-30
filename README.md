@@ -117,7 +117,9 @@
 
 在脑图中按 ⌘F 搜索字段名或值，也可以输入 JSONPath，例如 `$.items[?(@.price > 100)].name`。匹配节点会自动展开所在分支并居中。按 ⌘G 跳到下一个，⇧⌘G 返回上一个。搜索不会复制内容，导出图片不带高亮。
 
-复制脑图或保存 PNG 会导出当前展开的全部分支，包括视野外的节点。长文本会省略。画布最多同时展示 500 个节点，导出过大时可先折叠分支。分享前请检查敏感字段。
+长字段自动换行，超过 1024 个字符的节点可选中后点「查看全文」。大文档默认折叠深层分支。超过 40 项的数组或对象按页展开，可在页码菜单跳页或「显示全部」。搜索会自动翻页，数组下标沿用原文。
+
+复制脑图或保存 PNG 包含视野外的已展开节点，分页分支只导出当前页。图片过大时可先折叠分支或切换分页。Peggy 截图会包含屏幕上可见的 JSON 工具窗口，分享前请检查敏感字段。
 
 处理过程在本机完成，关闭窗口保留标签，退出 Peggy 后清空。输入上限为 2 MB，树形索引最多 5 万节点、200 层，超长内容请分段处理。
 
@@ -126,6 +128,7 @@
 
 <p align="center"><img src="assets/json-map.png" width="850" alt="Interactive JSON mind map" /></p>
 <p align="center"><img src="assets/json-node-edit.png" width="850" alt="JSON node editor" /></p>
+<p align="center"><img src="assets/json-paged.png" width="850" alt="JSON array pagination" /></p>
 <p align="center"><img src="assets/json-card.png" width="460" alt="JSON mind map" /></p>
 
 ### 文本对比（开发版）

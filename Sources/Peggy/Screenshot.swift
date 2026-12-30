@@ -2,6 +2,14 @@ import AppKit
 import ScreenCaptureKit
 import PeggyCore
 
+@MainActor
+func peggyCaptureFilter(_ content: SCShareableContent, display: SCDisplay) -> SCContentFilter {
+    let ids = JSONWindow.captureIDs
+    let own = content.applications.filter { $0.processID == getpid() }
+    let documents = content.windows.filter { ids.contains($0.windowID) && $0.owningApplication?.processID == getpid() }
+    return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: documents)
+}
+
 enum ShotAction: String, CaseIterable {
     case screenshot, shotCopy, shotPin, shotAgain, ocr, ocrReview, pickColor, pickSeries, scanQR, liveInk
 
@@ -101,9 +109,10 @@ final class Screenshot {
     private static func windowTargets(_ display: CGRect) -> [CGRect] {
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                         kCGNullWindowID) as? [[String: Any]] else { return [] }
+        let ids = JSONWindow.captureIDs
         return windows.compactMap { info in
-            guard info[kCGWindowLayer as String] as? Int == 0,
-                  info[kCGWindowOwnerPID as String] as? Int32 != getpid(),
+            let document = (info[kCGWindowNumber as String] as? CGWindowID).map(ids.contains) == true
+            guard document || (info[kCGWindowLayer as String] as? Int == 0 && info[kCGWindowOwnerPID as String] as? Int32 != getpid()),
                   (info[kCGWindowAlpha as String] as? Double ?? 1) > 0.05,
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds) else { return nil }
@@ -130,8 +139,7 @@ final class Screenshot {
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let display = content.displays.first(where: { $0.displayID == displayID }) else { throw CocoaError(.fileReadUnknown) }
-                let own = content.applications.filter { $0.processID == getpid() }
-                let filter = SCContentFilter(display: display, excludingApplications: own, exceptingWindows: [])
+                let filter = peggyCaptureFilter(content, display: display)
                 if #available(macOS 14.2, *) { filter.includeMenuBar = true }
                 let config = SCStreamConfiguration()
                 if action.isColor { config.colorSpaceName = CGColorSpace.sRGB }
