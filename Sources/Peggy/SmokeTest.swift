@@ -23,6 +23,11 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
             if name == "MEM idle 60" { print("MEM process peak MB", Double(info.ledger_phys_footprint_peak) / 1e6) }
         }
     }
+    if CommandLine.arguments.contains("--recovery-only") {
+        do { try await checkRecovery(check) }
+        catch { print("FAIL", error); exit(1) }
+        exit(0)
+    }
     guard let first = drawers.first else { exit(2) }
     if ProcessInfo.processInfo.arguments.contains("--render-only") {
         await checkRendering(first, hooks: hooks)

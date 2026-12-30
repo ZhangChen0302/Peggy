@@ -131,13 +131,14 @@ final class Hooks: ObservableObject {
         guard enabled(.shelf) else { managePegs(); return }
         shelf.receive(values)
     }
-    lazy var json = JSONWindow()
-    lazy var diff = DiffWindow()
+    lazy var recovery = SessionRecovery(hooks: self)
+    lazy var json = recovery.watch(JSONWindow())
+    lazy var diff = recovery.watch(DiffWindow())
     lazy var scratch: Scratchpad = {
         let pad = Scratchpad()
         pad.json = { [weak self] text in self?.send(text, to: .json, from: "草稿纸") }
         pad.compare = { [weak self] text in self?.send(text, to: .compare, from: "草稿纸") }
-        return pad
+        return recovery.watch(pad)
     }()
     lazy var awake = Awake(defaults)
     lazy var shelf = FileShelf(defaults)

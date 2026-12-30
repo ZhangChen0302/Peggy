@@ -86,11 +86,17 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 | **QR Code** | `⌃⌥Q` | Generate PNG QR codes and scan single or multiple codes via capture, paste, or drop |
 | **Keep Awake** | `⌃⌥K` | Prevent sleep on a timer with optional keep-display-awake mode |
 
+### Editing session recovery (development build)
+
+Settings → Data Management controls recovery for Scratchpad, JSON tabs and Text Diff. By default, Peggy starts saving a local snapshot about 0.6 seconds after an edit and asks before restoring after an unexpected quit. Pending edits may be lost. Recovery includes draft names, page order, selected tabs, raw text and comparison options. Undo history and mind map layouts are excluded.
+
+A normal quit removes the snapshot unless you enable automatic restoration. The plaintext file at `~/Library/Application Support/Peggy/Recovery/session.json` has owner-only permissions and is excluded from configuration exports. Turn recovery off before editing sensitive data to delete the snapshot and stop further writes without clearing open editors.
+
 ### JSON tools (development build)
 
 Edit in one pane. Use ⌘T for a new tab. Text from clipboard history, drops or Scratchpad opens a new tab if the current one has content. Format, minify, escape and unescape in place. Use ⌘Z to undo.
 
-Use ⌘F for case-insensitive field search or enter a path such as `$.items[0]`, `$.items[*].name`, `$..id` or `$["a.b"]`. Click a match to locate it in the tree. Copy a node’s path or JSON value from its row. This JSONPath subset supports filters and slices. Tabs stay in memory until Peggy quits.
+Use ⌘F for case-insensitive field search or enter a path such as `$.items[0]`, `$.items[*].name`, `$..id` or `$["a.b"]`. Click a match to locate it in the tree. Copy a node’s path or JSON value from its row. This JSONPath subset supports filters and slices. Tabs survive window closure and are cleared on normal quit by default.
 
 <p align="center"><img src="assets/json-tool.png" width="850" alt="Peggy JSON" /></p>
 <p align="center"><img src="assets/json-tree.png" width="850" alt="Peggy JSON tree" /></p>
@@ -114,7 +120,7 @@ PNG exports include expanded nodes outside the viewport and only the current pag
 
 ### Compare two texts (development build)
 
-Paste both versions and press ⌘Return. Alternatively, send two entries from clipboard history or the scratchpad’s text tools to compare automatically. Use ⌘G and ⇧⌘G to move between changes. Text stays in memory until Peggy quits.
+Paste both versions and press ⌘Return. Alternatively, send two entries from clipboard history or the scratchpad’s text tools to compare automatically. Use ⌘G and ⇧⌘G to move between changes. Text survives window closure and is cleared on normal quit by default.
 
 Choose **JSON** to compare values by path. Object key order and formatting are ignored. Arrays use indices. Numbers are compared as exact decimals. Duplicate object keys prompt you to switch to text mode. **Ignore case** applies to string values only in JSON mode. **Changes only** keeps navigation and original text line numbers. Copy always uses the original input.
 

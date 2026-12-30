@@ -151,7 +151,7 @@ private struct DiffView: View {
                     editor(false)
                 }.disabled(model.busy)
                 Divider()
-                Text(model.message.isEmpty ? (model.json ? "⌘↩ 对比字段路径   ·   忽略对象键顺序，数组按下标比较" : "⌘↩ 开始对比   ·   仅在本机处理，退出 Peggy 后清空") : model.message)
+                Text(model.message.isEmpty ? (model.json ? "⌘↩ 对比字段路径   ·   忽略对象键顺序，数组按下标比较" : "⌘↩ 开始对比   ·   本机处理，恢复选项见「数据管理」") : model.message)
                     .foregroundStyle(.secondary).frame(height: 36)
             }
         }.background(Color(nsColor: .windowBackgroundColor)).tint(Color.peggyAccent)

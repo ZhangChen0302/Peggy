@@ -102,6 +102,7 @@ final class PeggyApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
             Task { await smokeTest(drawers, hooks: hooks, settings: settings) }
             return
         }
+        hooks.recovery.start()
         if hooks.enabled(.awake) { hooks.awake.resumeForUpdate(ProcessInfo.processInfo.environment["PEGGY_UPDATE_AWAKE_UNTIL"]) }
         settings.observeWorkspace()
         applySettings()
@@ -160,7 +161,12 @@ final class PeggyApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
         rebuild()
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        hooks.recovery.allowQuit() ? .terminateNow : .terminateCancel
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
+        hooks.recovery.finish()
         hooks.awake.stop()
         hooks.canvas.flush()
         hotKeys.stop()

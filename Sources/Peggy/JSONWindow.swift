@@ -26,6 +26,17 @@ final class JSONWindow: NSObject, ObservableObject, NSWindowDelegate {
     var current: JSONPage { pages[index] }
     private(set) var panel: NSPanel?
 
+    func loadTabs(_ tabs: [EditingSession.Tab], selected: Int) {
+        pages = tabs.map { tab in
+            let page = JSONPage(tab.title)
+            page.editor.string = tab.text
+            page.refresh()
+            return page
+        }
+        serial = max(tabs.count, tabs.compactMap { Int($0.title.dropFirst(5)) }.max() ?? 1)
+        index = selected
+    }
+
     func add() {
         serial += 1
         pages.append(JSONPage("JSON \(serial)"))
@@ -203,7 +214,7 @@ private struct JSONDocumentView: View {
                 else if model.busy { Text("处理中…") }
                 else { Text("\(model.source.utf8.count) B   ·   \(model.tree?.nodes.count ?? 0) 个节点") }
                 Spacer()
-                Text("仅在本机处理 · 退出后清空")
+                Text("本机处理 · 恢复选项见「数据管理」")
             }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 14).frame(height: 32)
         }
     }

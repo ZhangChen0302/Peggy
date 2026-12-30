@@ -72,6 +72,7 @@ final class DraftPage: Identifiable {
 
 @MainActor
 final class Scratchpad: NSObject, ObservableObject, NSTextViewDelegate {
+    var draftChanged: () -> Void = {}
     var json: (String) -> Void = { _ in }
     func sendToJSON() { json((editor.string as NSString).substring(with: range)) }
     var compare: (String) -> Void = { _ in }
@@ -93,6 +94,18 @@ final class Scratchpad: NSObject, ObservableObject, NSTextViewDelegate {
         current = page
         super.init()
         editor.delegate = self
+    }
+
+    func loadDrafts(_ drafts: [EditingSession.Draft], selected: Int) {
+        pages = drafts.map { draft in
+            let page = DraftPage(draft.number)
+            page.name = draft.name
+            page.editor.string = draft.text
+            page.count = draft.text.count
+            return page
+        }
+        serial = pages.map(\.number).max() ?? 1
+        select(pages[selected])
     }
 
     func create(copying original: DraftPage? = nil, text: String = "") {
@@ -153,6 +166,7 @@ final class Scratchpad: NSObject, ObservableObject, NSTextViewDelegate {
             guard let self else { return }
             if response == .alertFirstButtonReturn {
                 self.objectWillChange.send()
+                self.draftChanged()
                 page.name = String(field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines).prefix(60))
             }
             self.focus()
@@ -190,6 +204,7 @@ final class Scratchpad: NSObject, ObservableObject, NSTextViewDelegate {
     func textDidChange(_ notification: Notification) {
         guard notification.object as? NSTextView === editor else { return }
         current.count = editor.string.count
+        draftChanged()
         current.modified = Date()
         message = ""
     }
@@ -369,7 +384,7 @@ private struct DraftView: View {
                 }
             Divider()
             HStack {
-                Text(pad.message.isEmpty ? "关窗保留 · 退出 Peggy 清空" : pad.message)
+                Text(pad.message.isEmpty ? "关窗保留 · 可在「数据管理」设置恢复" : pad.message)
                 Spacer()
                 Text("\(pad.count) 字").monospacedDigit()
             }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).frame(height: 32)

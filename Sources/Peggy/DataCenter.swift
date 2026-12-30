@@ -52,8 +52,9 @@ struct DataCenter: View {
                 row(.todo, "本机长期保存", todos)
                 row(.pickColor, "收藏色板长期保存", colors)
             } footer: {
-                Text("按文件和记录大小估算。草稿纸退出后清空，翻译不保存查询历史。")
+                Text("按文件和记录大小估算。不含临时恢复文件。翻译不保存查询历史。")
             }
+            RecoverySettings(model: hooks.recovery)
             Section("保留与清理") {
                 HStack {
                     Text("剪贴板历史")

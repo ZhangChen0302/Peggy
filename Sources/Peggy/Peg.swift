@@ -64,7 +64,7 @@ enum Peg: String, CaseIterable, Identifiable {
         case .shelf: "拖放暂存文件，支持多个托盘"
         case .json: "格式化、转义、JSONPath 查询和生成脑图"
         case .diff: "左右对照两段文本，定位改动与增删"
-        case .scratch: "多页临时草稿，退出 Peggy 后清空"
+        case .scratch: "多页临时草稿，支持异常退出恢复"
         case .qr: "生成二维码或识别图片和屏幕"
         case .awake: "临时阻止休眠，停用会结束当前计时"
         }
