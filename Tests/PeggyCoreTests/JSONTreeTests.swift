@@ -70,3 +70,33 @@ extension JSONTreeTests {
         XCTAssertThrowsError(try ids("@.id >"))
     }
 }
+
+extension JSONTreeTests {
+    func testNodeEdit() throws {
+        let raw = #" { "a b" : "a b", "n": 12345678901234567890, "more" : [false, null] } "#
+        let tree = try JSONTree(raw)
+        var field = tree.edit(1)
+        field.key = "n"
+        XCTAssertThrowsError(try tree.applying(field, to: raw))
+        field.key = "中文"
+        field.text = "引号\"\n\\"
+        XCTAssertEqual(try tree.applying(field, to: raw), #" { "中文" : "引号\"\n\\", "n": 12345678901234567890, "more" : [false, null] } "#)
+        var n = tree.edit(2)
+        for bad in ["01","NaN","1,2","true","3."] {
+            n.text = bad
+            XCTAssertThrowsError(try tree.applying(n, to: raw))
+        }
+        n.text = "-1.23e+8"
+        XCTAssertTrue(try tree.applying(n, to: raw).contains("-1.23e+8"))
+        var flag = tree.edit(4)
+        flag.text = "true"
+        XCTAssertTrue(try tree.applying(flag, to: raw).contains("[true, null]"))
+        var empty = tree.edit(5)
+        empty.kind = .string
+        empty.text = "false"
+        XCTAssertTrue(try tree.applying(empty, to: raw).contains(#"[false, "false"]"#))
+        var obj = tree.edit(3)
+        obj.key = "items"
+        XCTAssertTrue(try tree.applying(obj, to: raw).contains(#""items" : [false, null]"#))
+    }
+}

@@ -62,9 +62,9 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         guard let canvas = canvasIn(view), let session = page.map else { exit(5) }
         canvas.board = board
         check(canvas.session === session && canvas.bounds.width > 600 && session.scale > 0, "interactive map fills editor")
-        func mouse(_ type: NSEvent.EventType, _ point: CGPoint) {
+        func mouse(_ type: NSEvent.EventType, _ point: CGPoint, count: Int = 1) {
             let event = NSEvent.mouseEvent(with: type, location: canvas.convert(point, to: nil), modifierFlags: [],
-                timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+                timestamp: 0, windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: count, pressure: 1)!
             switch type {
             case .leftMouseDown: canvas.mouseDown(with: event)
             case .leftMouseDragged: canvas.mouseDragged(with: event)
@@ -96,8 +96,30 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         let leaf = session.layout.cards.first { session.tree.nodes[$0.id].path == "$.tools[1]" }!
         let rect = canvas.screenRect(leaf.frame)
         click(CGPoint(x: rect.midX, y: rect.midY))
+        await wait(Int(NSEvent.doubleClickInterval*1000)+180)
         check(board.string(forType: .string) == "$.tools[1]", "click copies full JSONPath")
         check(session.layout.image()?.shotPNG == (try? Data(contentsOf: URL(fileURLWithPath: ".build/json-card-false.png"))), "export ignores viewport and handles")
+        let oldSource = page.source, priorCount = board.changeCount
+        let pos = CGPoint(x: rect.midX, y: rect.midY)
+        click(pos)
+        mouse(.leftMouseDown, pos, count: 2)
+        mouse(.leftMouseUp, pos, count: 2)
+        await wait(Int(NSEvent.doubleClickInterval*1000)+240)
+        check(session.editing?.id == leaf.id, "double click opens editor")
+        check(board.changeCount == priorCount, "double click leaves clipboard unchanged")
+        captureJSON("json-node-edit")
+        session.editing = nil
+        await wait(300)
+        var entry = session.tree.edit(leaf.id)
+        entry.text = "编辑后"
+        try! page.applyNode(entry)
+        check(page.source.contains("编辑后") && page.tree?.value(leaf.id) == #""编辑后""# && session.tree.value(leaf.id) == #""编辑后""#, "edit array value syncs code and tree")
+        entry.text = "第二次"
+        try! page.applyNode(entry)
+        session.undo(page)
+        check(session.tree.value(leaf.id) == #""编辑后""#, "undo only latest of consecutive edits")
+        session.undo(page)
+        check(page.source == oldSource && page.map === session, "undo node edit in map")
         await wait(250)
         captureJSON("json-map")
         func center(_ path: String) -> CGPoint {
@@ -193,6 +215,12 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         check(restored.hits.isEmpty && restored.searchStatus == "没有匹配节点", "empty map search")
         restored.search = ""
         check(restored.highlights.isEmpty && restored.searchStatus.isEmpty && restored.manual, "clear search keeps layout")
+        var rename = restored.tree.edit(restored.tree.nodes.first { $0.key == "tools" }!.id)
+        rename.key = "items"
+        try! page.applyNode(rename)
+        check(restored.tree.nodes[leaf.id].path == "$.items[1]" && restored.manual && page.source.contains("items"), "rename container updates paths and retains placement")
+        restored.undo(page)
+        check(restored.tree.nodes[leaf.id].path == "$.tools[1]" && page.source == oldSource, "undo rename")
         page.leaveMap()
         page.replace(raw.replacingOccurrences(of: "Peggy", with: "New"))
         await wait(350)
@@ -225,7 +253,10 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         await wait(250)
         check(page.tree == nil && !page.failure.isEmpty, "invalid input clears stale tree")
         page.editor.undoManager?.undo()
-        await wait(300)
+        for _ in 0..<100 {
+            if !page.busy { break }
+            await wait(20)
+        }
         check(page.source == formatted && page.tree != nil, "undo restores original")
         check(hooks.dropText([raw], on: .json), "text drop")
         let next = tool.current

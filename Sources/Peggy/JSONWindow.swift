@@ -9,7 +9,7 @@ private final class JSONPanel: TranslationWindow {
         let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
         if attachedSheet == nil, event.charactersIgnoringModifiers?.lowercased() == "g",
            flags == .command || flags == [.command, .shift],
-           let map = owner?.current.map, !map.hits.isEmpty {
+           let map = owner?.current.map, map.editing == nil, !map.hits.isEmpty {
             map.navigate(flags.contains(.shift) ? -1 : 1)
             return true
         }

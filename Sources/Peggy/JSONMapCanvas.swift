@@ -2,7 +2,8 @@ import SwiftUI
 import PeggyCore
 
 @MainActor final class JSONMapSession: ObservableObject {
-    let tree: JSONTree
+    private(set) var tree: JSONTree
+    @Published var editing: JSONTree.Edit?
     @Published private(set) var layout: JSONMindMap
     @Published var selected: Int?
     @Published var scale: CGFloat = 1
@@ -62,7 +63,8 @@ import PeggyCore
 
     private var automatic: JSONMindMap
     private var shifts: [Int: CGPoint] = [:]
-    private var history: [[Int: CGPoint]] = []
+    enum Change { case layout([Int: CGPoint]), edit }
+    private var history: [Change] = []
     var canUndo: Bool { !history.isEmpty }
     var manual: Bool { !shifts.isEmpty }
     private(set) var folded: Set<Int>
@@ -79,7 +81,7 @@ import PeggyCore
     struct Snapshot {
         let structure: [(path: String, container: Character?)]
         let shifts: [Int: CGPoint]
-        let history: [[Int: CGPoint]]
+        var history: [Change]
         let folded: Set<Int>
         let selected: Int?
         let scale: CGFloat
@@ -167,8 +169,8 @@ import PeggyCore
         return true
     }
 
-    private func checkpoint() {
-        history.append(shifts)
+    private func checkpoint(_ change: Change? = nil) {
+        history.append(change ?? .layout(shifts))
         if history.count > 50 { history.removeFirst() }
     }
 
@@ -193,10 +195,45 @@ import PeggyCore
                     y: (a.midY-b.midY+(layout.size.height-old.size.height)/2)*scale))
     }
 
-    func undo() {
-        guard let previous = history.popLast() else { return }
-        shifts = previous
-        reposition()
+    func undo(_ page: JSONPage? = nil) {
+        guard let previous = history.last else { return }
+        switch previous {
+        case .layout(let positions):
+            history.removeLast()
+            shifts = positions
+            reposition()
+        case .edit:
+            guard let page, page.undoNode() else { return }
+            history.removeLast()
+        }
+    }
+
+    func update(_ next: JSONTree, undoing: Bool) {
+        if !undoing { checkpoint(.edit) }
+        tree = next
+        let saved = selected
+        search = ""
+        selected = saved
+        _ = rebuild(folded)
+    }
+
+    func beginEdit(_ id: Int) {
+        selected = id
+        let node = tree.nodes[id]
+        guard node.key != nil || node.container == nil else {
+            message = "请双击子节点编辑字段或值"
+            return
+        }
+        editing = tree.edit(id)
+    }
+
+    var editAnchor: UnitPoint {
+        guard let id = editing?.id, let r = layout.cards.first(where: { $0.id == id })?.frame,
+              viewport.width > 0, viewport.height > 0 else { return .center }
+        let x = 0.5 + (offset.x + (r.midX - layout.size.width/2)*scale)/viewport.width
+        let y = 0.5 + (offset.y + (r.midY - layout.size.height/2)*scale)/viewport.height
+        return UnitPoint(x: min(0.98,max(0.02,x)), y: min(0.98,max(0.02,y)))
+
     }
 
     func resetLayout() {
@@ -221,6 +258,7 @@ import PeggyCore
     let session: JSONMapSession
     let page: JSONPage
     var board = NSPasteboard.general
+    private var pendingCopy: Task<Void, Never>?
     private var dragID: Int?
     private var start: CGPoint?
     private var last: CGPoint?
@@ -300,6 +338,7 @@ import PeggyCore
     }
 
     override func mouseDown(with event: NSEvent) {
+        pendingCopy?.cancel()
         window?.makeFirstResponder(self)
         start = point(event)
         dragID = hit(local(point(event)))?.id
@@ -330,7 +369,16 @@ import PeggyCore
             }
             if card.frame.contains(p) {
                 session.selected = card.id
-                page.copy(session.tree.nodes[card.id].path, to: board)
+                if event.clickCount >= 2 {
+                    session.beginEdit(card.id)
+                } else {
+                    pendingCopy = Task { [weak self] in
+                        try? await Task.sleep(for: .seconds(NSEvent.doubleClickInterval))
+                        guard let self, !Task.isCancelled, window != nil, page.map === session,
+                              session.selected == card.id, session.editing == nil else { return }
+                        page.copy(session.tree.nodes[card.id].path, to: board)
+                    }
+                }
                 return
             }
         }
@@ -387,8 +435,8 @@ struct JSONMapPanel: View {
                         Button("展开到第 \(level) 层") { session.depth(level) }
                     }
                 }.fixedSize()
-                Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward") }
-                    .keyboardShortcut("z").disabled(!session.canUndo).actionHint("撤销布局调整 ⌘Z")
+                Button { session.undo(page) } label: { Image(systemName: "arrow.uturn.backward") }
+                    .keyboardShortcut("z").disabled(!session.canUndo).actionHint("撤销编辑或布局调整 ⌘Z")
                 Button("自动布局") { session.resetLayout() }.disabled(!session.manual).actionHint("恢复自动排布")
                 Button { page.dark.toggle(); session.theme(page.dark) } label: {
                     Image(systemName: page.dark ? "sun.max" : "moon")
@@ -412,15 +460,37 @@ struct JSONMapPanel: View {
                 if let id = session.selected {
                     Text(session.tree.nodes[id].path).font(.system(.caption, design: .monospaced))
                         .lineLimit(1).truncationMode(.middle)
+                    if session.tree.nodes[id].key != nil || session.tree.nodes[id].container == nil {
+                        Button("编辑") { session.beginEdit(id) }
+                    }
                     Button("复制路径") { page.copy(session.tree.nodes[id].path) }
                     Button("复制值") { page.copy(session.tree.value(id)) }
                 } else {
-                    Text("拖节点移动分支 · 拖空白平移 · 滚轮缩放 · 点 ± 收放 · 点击节点复制路径")
+                    Text("拖节点移动分支 · 拖空白平移 · 滚轮缩放 · 点 ± 收放 · 单击复制路径 · 双击编辑")
                 }
                 Spacer()
                 Text(session.message.isEmpty ? page.notice : session.message).foregroundStyle(.secondary)
                 Text("\(session.layout.cards.count) 个节点").foregroundStyle(.secondary)
             }.font(.caption).padding(.horizontal, 14).frame(height: 38)
+        }
+        .disabled(session.editing != nil)
+        .overlay {
+            if let draft = session.editing {
+                GeometryReader { proxy in
+                    let anchor = session.editAnchor
+                    let x = anchor.x * proxy.size.width
+                    let y = 81 + anchor.y * max(0, proxy.size.height - 120)
+                    let side = x < proxy.size.width/2 ? x+240 : x-240
+                    Color.black.opacity(0.07).contentShape(Rectangle())
+                        .onTapGesture { session.editing = nil }
+                    JSONNodeEditor(page: page, draft: draft) { session.editing = nil }
+                        .id(draft.id)
+                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
+                        .shadow(color: .black.opacity(0.2), radius: 14, y: 5)
+                        .position(x: min(proxy.size.width-175, max(175, side)),
+                                  y: min(proxy.size.height-155, max(155, y)))
+                }
+            }
         }
     }
 }

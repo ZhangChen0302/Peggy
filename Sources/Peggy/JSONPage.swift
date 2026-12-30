@@ -33,6 +33,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     @Published var busy = false
     @Published var dark = false
     @Published var map: JSONMapSession?
+    private var updatingMap = false
     private var savedMap: JSONMapSession.Snapshot?
     private var work: Task<Void,Never>?
     private var searchWork: Task<Void,Never>?
@@ -74,6 +75,21 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     func replace(_ text: String) {
         guard text != source else { return }
         editor.breakUndoCoalescing()
+        // The editor owns its undo manager. Do not let two programmatic replacements
+        // share AppKit's implicit event group when the run loop is busy.
+        let undo = editor.undoManager
+        if undo?.groupsByEvent == true, undo?.groupingLevel == 1 { undo?.endUndoGrouping() }
+        let isolate = undo?.groupingLevel == 0 && undo?.groupsByEvent == true
+        if isolate {
+            undo?.groupsByEvent = false
+            undo?.beginUndoGrouping()
+        }
+        defer {
+            if isolate {
+                undo?.endUndoGrouping()
+                undo?.groupsByEvent = true
+            }
+        }
         let range = NSRange(location: 0, length: (source as NSString).length)
         guard editor.shouldChangeText(in: range, replacementString: text) else { return }
         let style = NSMutableParagraphStyle()
@@ -90,7 +106,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     }
 
     func textDidChange(_ notification: Notification) {
-        guard !editor.hasMarkedText() else { return }
+        guard !updatingMap, !editor.hasMarkedText() else { return }
         refresh()
     }
 
@@ -102,6 +118,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     }
 
     func refresh(_ operation: JSONOperation? = nil) {
+        savedMap?.history.removeAll { if case .edit = $0 { return true }; return false }
         stop()
         notice = ""
         failure = ""
@@ -172,6 +189,39 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     }
 
     var filtering: Bool { !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+
+    func applyNode(_ draft: JSONTree.Edit) throws {
+        guard let map else { throw JSONTree.EditError.stale }
+        let output = try map.tree.applying(draft, to: source)
+        guard output != source else { return }
+        let updated = try JSONTree(output)
+        updatingMap = true
+        defer { updatingMap = false }
+        replace(output)
+        guard source == output else { throw JSONTree.EditError.stale }
+        syncNode(updated, undoing: false)
+    }
+
+    func undoNode() -> Bool {
+        guard let undo = editor.undoManager, undo.canUndo else { return false }
+        updatingMap = true
+        defer { updatingMap = false }
+        undo.undo()
+        guard let updated = try? JSONTree(source) else {
+            undo.redo()
+            return false
+        }
+        syncNode(updated, undoing: true)
+        return true
+    }
+
+    private func syncNode(_ updated: JSONTree, undoing: Bool) {
+        tree = updated
+        map?.update(updated, undoing: undoing)
+        notice = undoing ? "已撤销编辑" : "已更新"
+        highlight()
+        search()
+    }
 
     func leaveMap() {
         guard let map else { return }

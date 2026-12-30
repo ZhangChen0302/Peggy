@@ -10,6 +10,7 @@ public struct JSONTree: Sendable {
         public let depth: Int
         public let container: Character?
         public fileprivate(set) var children: [Int] = []
+        fileprivate var keyStart: Int?
         fileprivate var range: Range<Int>
         var end: Int
     }
@@ -50,6 +51,7 @@ public struct JSONTree: Sendable {
             let close: UInt8 = first == 123 ? 125 : 93
             while cursor < bytes.count && bytes[cursor] != close {
                 var name: String?, offset: Int?
+                let keyStart = cursor
                 let suffix: String
                 if first == 123 {
                     let from = cursor
@@ -68,6 +70,7 @@ public struct JSONTree: Sendable {
                 let child = nodes.count
                 nodes[id].children.append(child)
                 try read(key: name, index: offset, path: path + suffix, depth: depth+1)
+                if name != nil { nodes[child].keyStart = keyStart }
                 if cursor < bytes.count && bytes[cursor] == 44 { cursor += 1 }
             }
             guard cursor < bytes.count else { throw JSONToolError.invalid(cursor) }
@@ -113,5 +116,82 @@ public struct JSONTree: Sendable {
             let display = raw.first == "\"" ? (try? decoder.decode(String.self, from: Data(raw.utf8))) ?? raw : raw
             return display.localizedCaseInsensitiveContains(q) ? node.id : nil
         }
+    }
+}
+
+extension JSONTree {
+    public enum EditError: Error { case duplicateKey, invalidScalar, stale }
+    public struct Edit: Identifiable {
+        public enum Kind: String, CaseIterable { case string = "字符串", number = "数字", bool = "布尔", null = "空值" }
+        public let id: Int
+        public var key: String?
+        public var kind: Kind?
+        public var text: String
+    }
+
+    public func edit(_ id: Int) -> Edit {
+        let node = nodes[id]
+        var draft = Edit(id: id, key: node.key, text: "")
+        guard node.container == nil else { return draft }
+        draft.text = value(id)
+        switch draft.text {
+        case "true", "false": draft.kind = .bool
+        case "null": draft.kind = .null
+        default:
+            if draft.text.first == "\"" {
+                draft.kind = .string
+                draft.text = (try? JSONDecoder().decode(String.self, from: Data(draft.text.utf8))) ?? draft.text
+            } else { draft.kind = .number }
+        }
+        return draft
+    }
+
+    public func applying(_ draft: Edit, to source: String) throws -> String {
+        guard nodes.indices.contains(draft.id) else { throw EditError.stale }
+        let node = nodes[draft.id]
+        let original = edit(draft.id)
+        func quote(_ string: String) throws -> String {
+            let encoder = JSONEncoder()
+            encoder.outputFormatting = .withoutEscapingSlashes
+            return String(decoding: try encoder.encode(string), as: UTF8.self)
+        }
+        var patches: [(Range<Int>, String)] = []
+        if let key = draft.key, key != node.key, let start = node.keyStart {
+            guard let parent = nodes[..<node.id].last(where: { $0.end > node.id }) else { throw EditError.stale }
+            if parent.children.contains(where: { nodes[$0].key == key }) { throw EditError.duplicateKey }
+            patches.append((start..<(node.range.lowerBound-1), try quote(key)))
+        }
+        if node.container == nil, draft.kind != original.kind || draft.text != original.text {
+            let literal: String
+            switch draft.kind {
+            case .string: literal = try quote(draft.text)
+            case .number:
+                literal = draft.text.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard literal.range(of: #"\A-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][+-]?[0-9]+)?\z"#, options: .regularExpression) != nil else { throw EditError.invalidScalar }
+            case .bool where draft.text == "true" || draft.text == "false": literal = draft.text
+            case .null: literal = "null"
+            default: throw EditError.invalidScalar
+            }
+            patches.append((node.range, literal))
+        }
+        guard !patches.isEmpty else { return source }
+        // Map compact token offsets to the original UTF-8, preserving all untouched formatting.
+        var raw = Array(source.utf8)
+        var cursor = 0, start = 0, index = 0
+        var edits: [(Range<Int>, String)] = []
+        for i in bytes.indices {
+            while cursor < raw.count && raw[cursor] != bytes[i] && [9,10,13,32].contains(raw[cursor]) { cursor += 1 }
+            guard cursor < raw.count, raw[cursor] == bytes[i] else { throw EditError.stale }
+            let patch = patches[index]
+            if patch.0.lowerBound == i { start = cursor }
+            cursor += 1
+            if i+1 == patch.0.upperBound {
+                edits.append((start..<cursor, patch.1))
+                index += 1
+                if index == patches.count { break }
+            }
+        }
+        for (range, replacement) in edits.reversed() { raw.replaceSubrange(range, with: replacement.utf8) }
+        return String(decoding: raw, as: UTF8.self)
     }
 }
