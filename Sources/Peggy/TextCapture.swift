@@ -201,7 +201,7 @@ final class TextCapture: NSObject, NSWindowDelegate {
         }
     }
 
-    private func open(_ image: CGImage, _ lines: [CapturedLine], screen: NSScreen?, protectedClipboard: Bool) {
+    func open(_ image: CGImage, _ lines: [CapturedLine], screen: NSScreen?, protectedClipboard: Bool) {
         dismissToast()
         let window = OCRResultPanel(contentRect: CGRect(x: 0, y: 0, width: 800, height: 440),
                                        styleMask: [.titled, .closable, .resizable, .miniaturizable, .nonactivatingPanel], backing: .buffered, defer: false)

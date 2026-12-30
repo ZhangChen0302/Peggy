@@ -124,6 +124,9 @@ codesign "${sign_args[@]}" "$app"
 codesign --verify --strict "$app"
 
 if "$smoke"; then
+    if [[ $# -eq 0 ]]; then
+        "$app/Contents/MacOS/Peggy" --smoke-test --render-only
+    fi
     "$app/Contents/MacOS/Peggy" --smoke-test "$@"
     exit 0
 fi

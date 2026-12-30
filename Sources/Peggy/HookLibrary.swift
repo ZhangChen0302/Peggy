@@ -57,7 +57,7 @@ struct HookLibrary: View {
                         Image(systemName: "chevron.right").font(.caption.bold())
                             .rotationEffect(.degrees(open ? 90 : 0)).foregroundStyle(accent)
                     }.padding(.horizontal, 10).frame(height: 44).contentShape(Rectangle())
-                }.actionHint(open ? "收起动作" : "选择要挂上的动作")
+                }.actionHint(open ? "收起动作" : "选择" + item.app.appName + "的动作")
                 if open {
                     Divider().padding(.horizontal, 10)
                     ForEach(item.actions) { action in addButton(action, nested: true) }

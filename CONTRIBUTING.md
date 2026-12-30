@@ -23,7 +23,11 @@ swift test
 # 构建本地 Peggy.app（产物位于 .build/Peggy.app）
 ./scripts/build.sh
 
-# 运行内置冒烟测试（使用独立临时标识，不影响个人配置）
+# 单独检查真实窗口首帧和交互重绘，需要图形桌面
+./scripts/build.sh --smoke-test --render-only
+./scripts/build.sh --smoke-test --render-only --dark-appearance
+
+# 完整冒烟测试会先在独立进程中运行浅色窗口绘制检查
 ./scripts/build.sh --smoke-test
 
 # 本地打包通用架构 DMG（产物位于 .build/dist/）
@@ -45,6 +49,8 @@ PEGGY_UNIVERSAL=1 ./scripts/package-dmg.sh
 
 - 外部贡献者请先 Fork，基于最新 main 创建分支。每个 PR 聚焦一个改动，目标分支选本仓库 main。
 - 写明如何验证、结果和未测部分。界面改动可附脱敏截图。仅修改文档时检查链接和排版即可。
+- 新增挂件时，在 [RenderSmoke.swift](Sources/Peggy/RenderSmoke.swift) 的 `Peg.allCases` 遍历中提供安全的打开方式和重绘操作。可调整大小的工具窗口默认改变宽度，浮层应模拟一次内容变化。使用合成数据和测试剪贴板，避免读取桌面、真实选区或调用在线服务。
+- 窗口检查只读取测试窗口内容区。窗口未显示、内容区空白、操作后画面未变化或进程崩溃都会使测试失败。这项检查无法判断文字是否截断、颜色或排版是否正确，仍需结合专项测试和人工检查。CI 分别运行浅色和深色检查。
 - 例如，修改设置页可运行 `./scripts/build.sh --smoke-test --settings-only`。测试会打开窗口，建议在单独的桌面进行。
 - 用 `Refs #12` 引用有关讨论，完整解决时再用 `Closes #12`。合并与公开发布可能有时间差，请以 [Releases](https://github.com/ZhangChen0302/Peggy/releases) 为准。
 

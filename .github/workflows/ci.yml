@@ -27,6 +27,12 @@ jobs:
       - name: Run unit tests
         run: swift test
 
+      - name: Render tool windows in light and dark mode
+        timeout-minutes: 10
+        run: |
+          ./scripts/build.sh --smoke-test --render-only
+          ./scripts/build.sh --smoke-test --render-only --dark-appearance
+
       - name: Package native DMG and verify checksum
         env:
           PEGGY_SIGN_IDENTITY: "-"

@@ -24,6 +24,10 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         }
     }
     guard let first = drawers.first else { exit(2) }
+    if ProcessInfo.processInfo.arguments.contains("--render-only") {
+        await checkRendering(first, hooks: hooks)
+        exit(0)
+    }
     if ProcessInfo.processInfo.arguments.contains("--json-only") {
         let raw = #"{"name":"Peggy","version":"0.1.0","active":true,"tools":["截图","画板","JSON"],"settings":{"theme":"orange","timeout":3000},"error":null}"#
         let tool = hooks.json
@@ -1062,18 +1066,36 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
     await click(appX - 48, 167)
     check(first.editor.edit?.draft[0] == .translate, "add translation from library")
     key(6, .command, "z")
-    await click(appX, 421)
+    // The app list moves down whenever a row of tools is added.
+    func clickLibraryItem(_ hint: String) async {
+        func find(_ root: NSView) -> HintRegion? {
+            if let region = root as? HintRegion, region.text == hint { return region }
+            for child in root.subviews {
+                if let region = find(child) { return region }
+            }
+            return nil
+        }
+        guard let region = find(view) else { check(false, "missing library item " + hint); return }
+        region.scrollToVisible(region.bounds)
+        await wait(350)
+        let point = CGPoint(x: region.bounds.midX, y: region.bounds.midY)
+        check(region.window === panel && region.visibleRect.contains(point), "visible library item " + hint)
+        let center = region.convert(point, to: nil)
+        await click(center.x, panel.frame.height - center.y)
+    }
+    guard let sticky = saved[1], let notesURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: "com.apple.Notes") else { exit(5) }
+    await clickLibraryItem("选择" + sticky.appName + "的动作")
     await wait(200)
     capture("layout-actions")
     check(first.editor.edit?.draft[0] == nil, "expand app without adding a hook")
-    await click(appX, panel.frame.height - 83)
+    await clickLibraryItem("添加" + Hook(sticky.url, action: .open).name)
     check(first.editor.edit?.draft[0]?.action == .open && first.editor.edit?.draft[0]?.url == saved[1]?.url,
           "add nested open Stickies action")
     key(6, .command, "z")
-    await click(appX, panel.frame.height - 205)
+    await clickLibraryItem("选择" + Hook(notesURL).appName + "的动作")
     await wait(300)
     capture("notes-actions")
-    await click(appX, panel.frame.height - 118)
+    await clickLibraryItem("添加" + Hook(notesURL, action: .newNote).name)
     check(first.editor.edit?.draft[0]?.action == .newNote, "add new note from library")
     key(6, .command, "z")
     key(53)

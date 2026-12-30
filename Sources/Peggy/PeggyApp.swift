@@ -39,7 +39,10 @@ final class PeggyApp: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuD
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let testingGuide = ProcessInfo.processInfo.arguments.contains("--smoke-test") && ProcessInfo.processInfo.arguments.contains("--welcome-only")
-        if testingGuide { defaults.removePersistentDomain(forName: "local.peggy.smoke") }
+        if testingGuide || (ProcessInfo.processInfo.arguments.contains("--smoke-test") &&
+                            ProcessInfo.processInfo.arguments.contains("--render-only")) {
+            defaults.removePersistentDomain(forName: "local.peggy.smoke")
+        }
         if ProcessInfo.processInfo.arguments.contains("--smoke-test") { defaults.removeObject(forKey: Appearance.key) }
         Appearance.shared.start(defaults)
         let firstLaunch = WelcomePlan.isNew(defaults)
