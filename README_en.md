@@ -72,7 +72,7 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 | Peg | Default Shortcut | Highlights |
 | --- | :---: | --- |
 | **Screenshot & Scroll Capture** | `⌃⌥S` | Region & scrolling capture, annotations (arrow/box/pen/mosaic/text/numbering), pin floating preview |
-| **Board** | Customizable | Multi-image canvas, independent zoom, image-bound & connector annotations, PNG/JPEG/PDF collage export |
+| **Board** | Customizable | Tabbed boards, undoable clear, multi-image canvas, independent zoom, image-bound & connector annotations, PNG/JPEG/PDF collage export |
 | **Clipboard History** | `⌃⌥V` | Text, images, links, colors; instant search, Space preview, favorites, paste queue, app exclusions |
 | **Offline OCR** | `⌃⌥O` | On-device Chinese & English text recognition via Apple Vision with editable review window |
 | **Translation** | `⌃⌥T` | Selection or input translation with Youdao, Apple, DeepL, and OpenAI-compatible AI endpoints |

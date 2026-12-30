@@ -128,6 +128,30 @@ final class BoardDocument: NSView {
     @objc private func copyBatch() { board.exportAll(save: false, selectedOnly: true) }
     @objc private func saveBatch() { board.exportAll(save: true, selectedOnly: true) }
 
+    func confirmClear() {
+        guard let window, !busy, !board.importing else { return }
+        finishText()
+        guard !board.files.isEmpty || !marks.isEmpty else { return }
+        let page = board.catalog.current
+        let files = board.files
+        let original = marks
+        let alert = NSAlert()
+        alert.messageText = "清空「\(board.pageTitle)」？"
+        alert.informativeText = "将移除当前画板的 \(files.count) 张图片和 \(marks.count) 个标注。可按 ⌘Z 撤销。"
+        if !files.isEmpty && board.removedCount > 0 {
+            alert.informativeText += "上次移除的图片副本将被永久删除。"
+        }
+        alert.addButton(withTitle: "取消")
+        alert.addButton(withTitle: "清屏").hasDestructiveAction = true
+        alert.beginSheetModal(for: window) { [weak self] result in
+            guard let self, result == .alertSecondButtonReturn, board.catalog.current == page,
+                  board.files == files, marks == original, !board.importing else { return }
+            if files.isEmpty { eraseInk() }
+            else { board.removeFiles(files, includingAllMarks: true) }
+            self.window?.makeFirstResponder(self)
+        }
+    }
+
     @objc func confirmRemoval() {
         guard let window, !busy, !selection.isEmpty, !board.importing else { return }
         let items = selection.compactMap { urls[$0] }

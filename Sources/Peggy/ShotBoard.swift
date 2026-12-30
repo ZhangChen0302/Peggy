@@ -279,6 +279,13 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
         updateCatalog(next)
     }
 
+    func newPage() {
+        let names = Set(catalog.pages.map(\.name))
+        var number = catalog.pages.count + 1
+        while names.contains("画板 \(number)") { number += 1 }
+        setPageName("画板 \(number)", create: true)
+    }
+
     func switchPage(_ id: UUID?) {
         guard catalog.pages.contains(where: { $0.id == id }) else { return }
         var next = catalog
@@ -356,21 +363,21 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
 
     // Keep the original PNGs in place until the next removal. Only the manifest
     // changes, so removing a large group never requires copying decoded images.
-    func removeFiles(_ items: [URL]) {
+    func removeFiles(_ items: [URL], includingAllMarks: Bool = false) {
         let targets = Set(items).intersection(files)
         guard !targets.isEmpty, !importing else { return }
         document?.finishText()
         let remaining = files.filter { !targets.contains($0) }
         let names = Set(remaining.map(\.lastPathComponent))
         let batch = Removal(names: Set(targets.map(\.lastPathComponent)), layout: layout,
-                            marks: marks.filter { !$0.survives(names) }, markOrder: marks.map(\.id))
+                            marks: includingAllMarks ? marks : marks.filter { !$0.survives(names) }, markOrder: marks.map(\.id))
         do {
             try purgeRemoval()
             try JSONEncoder().encode(batch).write(to: removalURL, options: .atomic)
         } catch { notice = "未能保存恢复记录，本次未移除"; return }
         removal = batch
         removedCount = targets.count
-        saveMarks(marks.filter { $0.survives(names) })
+        saveMarks(includingAllMarks ? [] : marks.filter { $0.survives(names) })
         saveLayout(layout.filter { names.contains($0.name) })
         files = remaining
         document?.sync()
@@ -467,6 +474,7 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
 
 private struct ShotBoardView: View {
     @ObservedObject var board: ShotBoard
+    private static let defaultID = UUID()
     @State private var targeted = false
     @State private var purge = false
     @State private var settings = false
@@ -495,8 +503,33 @@ private struct ShotBoardView: View {
                         Button("移除空画板") { board.forgetEmptyPage() }
                     }
                 } label: {
-                    Label(board.pageTitle, systemImage: "rectangle.stack").lineLimit(1)
-                }.frame(maxWidth: 145).actionHint("切换、新建、重命名画板或恢复图片")
+                    Label("画板", systemImage: "rectangle.stack")
+                }.fixedSize().actionHint("切换、新建、重命名画板或恢复图片")
+                Button { board.newPage() } label: { Image(systemName: "plus") }
+                    .actionHint("新建空白画板")
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 5) {
+                            ForEach(board.catalog.pages) { page in
+                                let active = page.id == board.catalog.current
+                                Button { if !active { board.switchPage(page.id) } } label: {
+                                    Text(page.name).lineLimit(1).frame(maxWidth: 150)
+                                        .padding(.horizontal, 9).padding(.vertical, 5)
+                                        .background(active ? Color.peggyAccent.opacity(0.18) : Color.secondary.opacity(0.08),
+                                                    in: RoundedRectangle(cornerRadius: 7))
+                                }.buttonStyle(.plain).id(page.id ?? Self.defaultID)
+                                .actionHint("切换到" + page.name)
+                            }
+                        }
+                    }.frame(height: 30)
+                    .onChange(of: board.catalog.current, initial: true) { _, id in
+                        proxy.scrollTo(id ?? Self.defaultID, anchor: .center)
+                    }
+                }
+                Button { board.document?.confirmClear() } label: { Label("清屏", systemImage: "trash") }
+                    .actionHint("清空当前画板的全部图片和标注")
+            }.padding(.horizontal, 14).padding(.top, 9).disabled(board.importing)
+            HStack {
                 if board.selectedCount > 1 {
                     Menu("已选 \(board.selectedCount) 张") {
                         ForEach(CardBatch.allCases, id: \.self) { action in

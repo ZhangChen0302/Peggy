@@ -1153,7 +1153,12 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
         if let current = canvas.document, let panel = canvas.window {
             let rootFolder = saved.deletingLastPathComponent()
             let baseline = current.marks
-            canvas.setPageName("设计比较", create: true)
+            canvas.newPage()
+            check(canvas.pageTitle == "画板 2", "quick create second board")
+            canvas.newPage()
+            check(canvas.catalog.pages.count == 3 && canvas.pageTitle == "画板 3", "quick create third board")
+            canvas.forgetEmptyPage()
+            canvas.switchPage(canvas.catalog.pages[1].id)
             let pageID = canvas.catalog.current
             check(pageID != nil && current.cards.isEmpty && current.marks.isEmpty && canvas.viewScale == 1, "new board isolated")
             try? canvas.add(image, notify: false)
@@ -1164,6 +1169,21 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
             check(restarted.pageTitle == "第三版" && restarted.files.count == 1 && restarted.layout.count == 1, "persist active page and rename")
             canvas.switchPage(nil)
             check(current.cards == placed && current.marks == baseline && canvas.viewScale == 0.75, "restore default board with ink and scale")
+            try? await Task.sleep(for: .milliseconds(350))
+            if let view = panel.contentView, let rep = view.bitmapImageRepForCachingDisplay(in: view.bounds) {
+                view.cacheDisplay(in: view.bounds, to: rep)
+                try? rep.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: ".build/board-tabs.png"))
+            }
+            current.confirmClear()
+            guard let sheet = panel.attachedSheet else { check(false, "clear confirmation"); return }
+            panel.endSheet(sheet, returnCode: .alertSecondButtonReturn)
+            try? await Task.sleep(for: .milliseconds(400))
+            check(current.cards.isEmpty && current.marks.isEmpty && canvas.removedCount == 2, "clear all cards and ink")
+            canvas.switchPage(pageID)
+            check(current.cards.count == 1, "clear leaves other page intact")
+            canvas.switchPage(nil)
+            current.undoLayout()
+            check(current.cards == placed && current.marks == baseline, "undo clear after page switch")
             for _ in 0..<100 where current.previewCount != 2 { try? await Task.sleep(for: .milliseconds(20)) }
             check(current.previewCount == 2, "switch reloads both previews")
             current.selectCards()
