@@ -88,7 +88,7 @@ struct HookLibrary: View {
                                         Image(systemName: hook.isTodo ? "checklist" : "doc.on.clipboard")
                                             .font(.system(size: 15, weight: .semibold))
                                             .foregroundStyle(.white).frame(width: 24, height: 24)
-                                            .background((hook.isTodo ? accent : Color.blue).gradient, in: RoundedRectangle(cornerRadius: 8))
+                                            .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
                                         VStack(alignment: .leading, spacing: 1) {
                                             Text(hook.name).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.9)
                                             Text("4×2").font(.caption2).foregroundStyle(.secondary)
@@ -109,7 +109,7 @@ struct HookLibrary: View {
                                     HStack(spacing: 4) {
                                         Image(systemName: "viewfinder").font(.system(size: 17, weight: .semibold))
                                             .foregroundStyle(.white).frame(width: 24, height: 24)
-                                            .background(accent.gradient, in: RoundedRectangle(cornerRadius: 8))
+                                            .background(main.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
                                         Text("截图").font(.system(size: 12, weight: .medium)).fixedSize()
                                         Spacer(minLength: 0)
                                         Image(systemName: attached ? "checkmark" : "plus").font(.caption).foregroundStyle(accent)
@@ -129,7 +129,7 @@ struct HookLibrary: View {
                                 HStack(spacing: 5) {
                                     Image(systemName: "rectangle.on.rectangle").font(.system(size: 15, weight: .semibold))
                                         .foregroundStyle(.white).frame(width: 24, height: 24)
-                                        .background(Color.teal.gradient, in: RoundedRectangle(cornerRadius: 8))
+                                        .background(Peg.canvas.tint.gradient, in: RoundedRectangle(cornerRadius: 8))
                                     Text("画板").font(.system(size: 12, weight: .medium)).fixedSize()
                                     Spacer(minLength: 0)
                                     Image(systemName: placed ? "checkmark" : "plus").font(.caption).foregroundStyle(accent)
@@ -145,7 +145,7 @@ struct HookLibrary: View {
                                         HStack(spacing: 4) {
                                             Image(systemName: hook.toolSymbol!).font(.system(size: 14, weight: .semibold))
                                                 .foregroundStyle(.white).frame(width: 24, height: 24)
-                                                .background((hook == .awake ? Color.brown : hook == .shelf || hook == .scratch ? accent : hook.isTranslation ? Color.indigo : hook.shotAction?.isColor == true ? Color.pink : Color.blue).gradient, in: RoundedRectangle(cornerRadius: 8))
+                                                .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
                                             Text(hook.name).font(.system(size: 12, weight: .medium)).lineLimit(1).minimumScaleFactor(0.85)
                                             Spacer(minLength: 0)
                                             Image(systemName: placed ? "checkmark" : "plus").font(.caption).foregroundStyle(accent)

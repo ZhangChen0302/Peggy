@@ -124,7 +124,7 @@ struct AwakeTile: View {
             Image(systemName: active ? "cup.and.saucer.fill" : "cup.and.saucer")
                 .font(.system(size: side * 0.57, weight: .medium))
                 .foregroundStyle(.white).frame(width: side, height: side)
-                .background((active ? Color.peggyFill : Color.brown).gradient, in: RoundedRectangle(cornerRadius: side * 0.27))
+                .background((active ? Color.peggyFill : Peg.awake.tint).gradient, in: RoundedRectangle(cornerRadius: side * 0.27))
             if !compact {
                 VStack(alignment: wide ? .leading : .center, spacing: 3) {
                     if wide || !active { Text("防休眠").font(.system(size: wide ? 13 : 11, weight: .medium)) }

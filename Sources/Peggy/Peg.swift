@@ -24,14 +24,31 @@ enum Peg: String, CaseIterable, Identifiable {
     }
     var hooks: [Hook] { actions.compactMap(Hook.restore) }
     static func owner(_ action: String) -> Peg? { allCases.first { $0.actions.contains(action) } }
+    // Fixed icon backgrounds keep tools recognizable across accent changes.
     var tint: Color {
         switch self {
-        case .screenshot, .liveInk, .scratch: .orange
-        case .canvas, .ocr, .todo: .teal
-        case .translation, .qr: .indigo
+        case .screenshot: Color(rgb: 0xDB591B)
+        case .liveInk: Color(rgb: 0xCD4454)
+        case .canvas: Color(rgb: 0x069BA7)
+        case .ocr: Color(rgb: 0x2876C9)
+        case .pickColor: Color(rgb: 0xD23F82)
+        case .clipboard: Color(rgb: 0x3978DA)
+        case .translation: Color(rgb: 0x6155CB)
+        case .todo: Color(rgb: 0x218458)
+        case .shelf: Color(rgb: 0x4483AF)
+        case .scratch: Color(rgb: 0xC18214)
+        case .qr: Color(rgb: 0x495971)
         case .awake: .brown
-        case .pickColor: .pink
-        default: .blue
+        case .diff: Color(rgb: 0x11866F)
+        case .json: Color(rgb: 0x8351C4)
+        }
+    }
+    var symbolTint: Color {
+        switch self {
+        case .clipboard: .paired(0x2765BD, 0x79B6FF)
+        case .todo: .paired(0x18764B, 0x64D69E)
+        case .shelf: .paired(0x346E98, 0x88C4EB)
+        default: tint
         }
     }
     var detail: String {

@@ -174,7 +174,7 @@ struct Welcome: View {
                         if checked { plan.selected.removeAll { $0 == peg } } else { plan.selected.append(peg) }
                     } label: {
                         HStack {
-                            Image(nsImage: peg.hooks[0].icon).renderingMode(.template).foregroundStyle(peg.tint).frame(width: 24)
+                            Image(nsImage: peg.hooks[0].icon).renderingMode(.template).foregroundStyle(peg.symbolTint).frame(width: 24)
                             Text(peg.title)
                             Spacer()
                             if !hooks.enabled(peg) { Text("已停用").font(.caption) }

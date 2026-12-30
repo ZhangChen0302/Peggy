@@ -37,7 +37,7 @@ struct TodoView: View {
                             Image(systemName: "checklist").font(.system(size: 16, weight: .semibold))
                             Text("\(count)").font(.system(size: 22, weight: .bold, design: .rounded))
                                 .minimumScaleFactor(0.55).lineLimit(1)
-                        }.foregroundStyle(accent)
+                        }.foregroundStyle(Peg.todo.symbolTint)
                         Text("待办").font(.system(size: 12, weight: .medium))
                     }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                 }.actionHint("打开待办 · \(count) 项未完成")
@@ -83,7 +83,7 @@ struct TodoView: View {
 
     private var title: some View {
         HStack(spacing: 5) {
-            Image(systemName: "checklist").foregroundStyle(accent)
+            Image(systemName: "checklist").foregroundStyle(Peg.todo.symbolTint)
             Text(completed ? "已完成" : "待办").font(.system(size: 14, weight: .semibold))
             if !completed {
                 Text("\(count)").font(.system(size: 11, weight: .bold, design: .rounded))

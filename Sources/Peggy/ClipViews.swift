@@ -66,7 +66,7 @@ struct ClipTile: View {
             if compact {
                 Button(action: open) {
                     VStack(spacing: 5) {
-                        Image(systemName: "doc.on.clipboard").font(.system(size: 21, weight: .medium)).foregroundStyle(ember)
+                        Image(systemName: "doc.on.clipboard").font(.system(size: 21, weight: .medium)).foregroundStyle(Peg.clipboard.symbolTint)
                         Text("剪贴板").font(.system(size: 12, weight: .medium))
                     }.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
                 }
@@ -74,7 +74,7 @@ struct ClipTile: View {
                 VStack(alignment: .leading, spacing: 5) {
                     Button(action: open) {
                         HStack(spacing: 5) {
-                            Image(systemName: "doc.on.clipboard").foregroundStyle(ember)
+                            Image(systemName: "doc.on.clipboard").foregroundStyle(Peg.clipboard.symbolTint)
                             Text("剪贴板").font(.system(size: 14, weight: .semibold))
                             Spacer(minLength: 0)
                             if store.accessDenied {

@@ -103,7 +103,7 @@ struct ShelfTile: View {
         VStack(spacing: 5) {
             if size.columns >= 2 && size.rows >= 2 {
                 HStack {
-                    Label("文件中转", systemImage: "tray.full").font(.system(size: 13, weight: .semibold))
+                    Label { Text("文件中转") } icon: { Image(systemName: "tray.full").foregroundStyle(Peg.shelf.symbolTint) }.font(.system(size: 13, weight: .semibold))
                     Spacer()
                     Button { shelf.newTray(); shelf.open() } label: { Image(systemName: "plus") }.actionHint("新建托盘")
                     Button { shelf.open() } label: { Image(systemName: "arrow.up.right") }.actionHint("展开文件中转")
@@ -116,7 +116,7 @@ struct ShelfTile: View {
                 }
                 Text(shelf.notice.isEmpty ? "拖入暂存 · 拖出全部" : shelf.notice).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             } else {
-                Image(systemName: "tray.full.fill").font(.title2).foregroundStyle(Color.peggyAccent)
+                Image(systemName: "tray.full.fill").font(.title2).foregroundStyle(Peg.shelf.symbolTint)
                 Text("中转 \(shelf.current.entries.count)").font(.caption).lineLimit(1)
             }
         }.padding(size.columns == 1 ? 4 : 10).frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -135,7 +135,7 @@ struct ShelfStrip: View {
         HStack(spacing: 12) {
             Image(systemName: "circle.grid.2x2.fill").foregroundStyle(.tertiary).help("拖动浮条")
             HStack {
-                Image(systemName: "folder.fill").font(.largeTitle).foregroundStyle(Color.peggyFill.gradient)
+                Image(systemName: "folder.fill").font(.largeTitle).foregroundStyle(Peg.shelf.tint.gradient)
                 VStack(alignment: .leading) {
                     Text(shelf.current.name).font(.headline).lineLimit(1)
                     Text("\(shelf.current.entries.count) 项" + (shelf.current.keep ? " · 保留" : " · 拖入或拖出")).font(.caption).foregroundStyle(.secondary)

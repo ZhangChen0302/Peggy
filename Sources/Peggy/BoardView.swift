@@ -19,6 +19,7 @@ struct Hook: Identifiable, Equatable {
     static let translate = Hook(id: "translation", name: "划词翻译", symbol: "character.bubble")
     static let typeTranslation = Hook(id: "inputTranslation", name: "输入翻译", symbol: "keyboard")
     var isTranslation: Bool { self == .translate || self == .typeTranslation }
+    var toolTint: Color { Peg.owner(id)?.tint ?? .peggyFill }
     var toolSymbol: String? {
         if self == .qr { return "qrcode" }
         if self == .json { return "curlybraces" }

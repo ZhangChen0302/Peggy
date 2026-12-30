@@ -38,13 +38,13 @@ struct QuickBar: View {
                 else if let symbol = hook.toolSymbol {
                     Image(systemName: symbol).font(.system(size: 18, weight: .semibold))
                         .foregroundStyle(.white).frame(width: 30, height: 30)
-                        .background((hook.isTranslation ? Color.indigo : hook == .canvas ? Color.teal : Color.peggyFill).gradient, in: RoundedRectangle(cornerRadius: 8))
+                        .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
                 } else if hook.isTodo {
                     TodoBadge(store: hooks.todos)
                 } else if hook.isClipboard {
                     Image(systemName: "doc.on.clipboard").font(.system(size: 17, weight: .semibold))
                         .foregroundStyle(.white).frame(width: 30, height: 30)
-                        .background(Color.blue.gradient, in: RoundedRectangle(cornerRadius: 8))
+                        .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: 8))
                 } else {
                     Image(nsImage: hook.icon).resizable().frame(width: 34, height: 34)
                         .overlay(alignment: .bottomTrailing) {
@@ -115,7 +115,7 @@ private struct TodoBadge: View {
             .font(.system(size: 17, weight: .semibold))
             .foregroundStyle(.white)
             .frame(width: 30, height: 30)
-            .background(Color.peggyFill.gradient, in: RoundedRectangle(cornerRadius: 8))
+            .background(Peg.todo.tint.gradient, in: RoundedRectangle(cornerRadius: 8))
             .overlay(alignment: .topTrailing) {
                 if count > 0 {
                     Text(count > 99 ? "99+" : String(count))

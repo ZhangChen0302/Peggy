@@ -28,7 +28,7 @@ struct DataCenter: View {
     private func row(_ peg: Peg, _ detail: String, _ bytes: Int) -> some View {
         HStack(spacing: 12) {
             Image(systemName: peg.hooks[0].toolSymbol ?? (peg == .clipboard ? "doc.on.clipboard" : "checklist"))
-                .foregroundStyle(peg.tint).frame(width: 24)
+                .foregroundStyle(peg.symbolTint).frame(width: 24)
             Text(peg.title).frame(width: 68, alignment: .leading)
             Text(detail).font(.callout).foregroundStyle(.secondary)
             Spacer()

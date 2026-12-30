@@ -86,7 +86,7 @@ struct HookTile: View {
             if let symbol = hook.toolSymbol {
                 Image(systemName: symbol).font(.system(size: side * 0.58, weight: .medium))
                     .foregroundStyle(.white).frame(width: side, height: side)
-                    .background((hook.isTranslation ? Color.indigo : hook == .canvas ? Color.teal : Color.peggyFill).gradient, in: RoundedRectangle(cornerRadius: side * 0.26))
+                    .background(hook.toolTint.gradient, in: RoundedRectangle(cornerRadius: side * 0.26))
             } else { Image(nsImage: hook.icon).resizable().frame(width: side, height: side) }
             Text(hook.name).lineLimit(size == .single ? 1 : 2).truncationMode(.middle)
                 .font(.system(size: size.columns > 1 ? 13 : 11, weight: wide ? .medium : .regular))

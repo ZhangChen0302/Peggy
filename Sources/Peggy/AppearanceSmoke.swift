@@ -17,7 +17,12 @@ func checkAppearance(_ drawer: Drawer, _ hooks: Hooks, _ settings: BoardSettings
     hooks.managePegs()
     guard let window = NSApp.windows.compactMap({ $0 as? BoardSettingsWindow }).first else { exit(2) }
     window.route.page = .appearance
-    hooks.save(SlotLayout([Hook.screenshot(.screenshot), .translate, .canvas, .scratch]))
+    let tools = [Hook.screenshot(.screenshot), .diff, .json, .scratch, .canvas, .screenshot(.pickColor),
+                 .screenshot(.ocr), .qr, .translate, .screenshot(.liveInk), .awake, .typeTranslation]
+    check(Set(tools.map(\.toolTint)).count == 11, "distinct tool colors with shared translation family")
+    check(Peg.allCases.allSatisfy { peg in peg.hooks.allSatisfy { $0.toolTint == peg.tint } }, "all hook variants use owner color")
+    let colors = tools.map(\.toolTint)
+    hooks.save(SlotLayout(tools))
     hooks.place(.clipboard, onBoard: true)
     hooks.place(.todo, onBoard: true)
     drawer.show()
@@ -36,6 +41,7 @@ func checkAppearance(_ drawer: Drawer, _ hooks: Hooks, _ settings: BoardSettings
     check(light != dark && [window, board, clip].allSatisfy { $0.effectiveAppearance.bestMatch(from: [.aqua,.darkAqua]) == .darkAqua }, "open settings, clipboard and drawer change together")
     style.look.accent = .teal
     await wait()
+    check(tools.map(\.toolTint) == colors, "accent change preserves tool colors")
     let themed = try capture(board, "teal-board")
     check(themed != dark, "live accent changes drawer")
     style.look.surface = .tinted
