@@ -28,9 +28,12 @@ struct ShotMark {
     var mosaic: CGImage?
     var frame: CGRect { CGRect(x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y).standardized }
     var font: NSFont { .systemFont(ofSize: InkSize.text.points(width), weight: .semibold) }
-    var attributes: [NSAttributedString.Key: Any] { [.font: font, .foregroundColor: color] }
-    var textFrame: CGRect {
-        let size = (text as NSString).size(withAttributes: attributes)
+    private var label: NSAttributedString {
+        NSAttributedString(string: text, attributes: [.font: font, .foregroundColor: color])
+    }
+    var textFrame: CGRect { frameForLabel(label) }
+    private func frameForLabel(_ label: NSAttributedString) -> CGRect {
+        let size = label.size()
         return CGRect(x: start.x, y: start.y - ceil(size.height), width: ceil(size.width) + 2, height: ceil(size.height))
     }
 
@@ -66,7 +69,8 @@ struct ShotMark {
             context.addLine(to: end)
             context.strokePath()
         case .text:
-            (text as NSString).draw(at: textFrame.origin, withAttributes: attributes)
+            let line = label
+            line.draw(at: frameForLabel(line).origin)
         case .mosaic:
             if let mosaic {
                 context.interpolationQuality = .none

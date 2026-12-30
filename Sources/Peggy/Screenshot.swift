@@ -460,8 +460,8 @@ final class PinnedShot: NSView, NSDraggingSource {
         NSGraphicsContext.current?.cgContext.draw(image, in: bounds)
         if hovering {
             let text = " \(image.width) × \(image.height) px · \(Int((bounds.width / original.width * 100).rounded()))% "
-            (text as NSString).draw(at: CGPoint(x: 4, y: 4), withAttributes: [.foregroundColor: NSColor.white,
-                .backgroundColor: NSColor.black.withAlphaComponent(0.75), .font: NSFont.systemFont(ofSize: 12)])
+            NSAttributedString(string: text, attributes: [.foregroundColor: NSColor.white,
+                .backgroundColor: NSColor.black.withAlphaComponent(0.75), .font: NSFont.systemFont(ofSize: 12)]).draw(at: CGPoint(x: 4, y: 4))
         }
     }
     override func mouseEntered(with event: NSEvent) { hovering = true; needsDisplay = true }

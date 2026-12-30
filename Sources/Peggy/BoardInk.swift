@@ -214,7 +214,7 @@ struct BoardInk: Codable, Equatable {
         path.lineWidth = highlight ? InkSize.highlight.points(width) : width
         path.lineJoinStyle = .round
         path.lineCapStyle = .round
-        let attributes: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: fontSize, weight: .semibold), .foregroundColor: color.color]
+        var label: NSAttributedString?
         switch tool {
         case .rectangle:
             path.appendRect(CGRect(x: start.x, y: start.y, width: end.x - start.x, height: end.y - start.y).standardized)
@@ -237,10 +237,13 @@ struct BoardInk: Codable, Equatable {
         case .number:
             path.appendOval(in: MarkEditing.badge(text, at: start, width: width))
         case .text:
-            path.appendRect(CGRect(origin: start, size: (text as NSString).size(withAttributes: attributes)))
+            let line = NSAttributedString(string: text, attributes: [
+                .font: NSFont.systemFont(ofSize: fontSize, weight: .semibold), .foregroundColor: color.color])
+            label = line
+            path.appendRect(CGRect(origin: start, size: line.size()))
         case .select: return nil
         }
-        return InkShape(ink: self, handles: tool == .arrow ? [start, end] : tool == .rectangle ? MarkEditing.corners(path.bounds) : [], path: path, clip: clip, flags: flags, attributes: attributes)
+        return InkShape(ink: self, handles: tool == .arrow ? [start, end] : tool == .rectangle ? MarkEditing.corners(path.bounds) : [], path: path, clip: clip, flags: flags, label: label)
     }
 }
 
@@ -250,7 +253,7 @@ struct InkShape {
     let path: NSBezierPath
     let clip: CGRect?
     let flags: [CGPoint]
-    let attributes: [NSAttributedString.Key: Any]
+    let label: NSAttributedString?
 
     func contains(_ point: CGPoint) -> Bool {
         if let clip, !clip.contains(point) { return false }
@@ -264,7 +267,7 @@ struct InkShape {
         if ink.tool == .number {
             MarkEditing.number(ink.text, rect: path.bounds, color: ink.color.color, width: ink.width)
         } else if ink.tool == .text {
-            (ink.text as NSString).draw(at: path.bounds.origin, withAttributes: attributes)
+            label?.draw(at: path.bounds.origin)
         } else {
             ink.color.color.withAlphaComponent(ink.highlight ? 0.35 : 1).setStroke()
             path.stroke()

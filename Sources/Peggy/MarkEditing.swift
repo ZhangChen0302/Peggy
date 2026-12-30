@@ -45,8 +45,9 @@ enum MarkEditing {
         let light = rgb.redComponent * 0.299 + rgb.greenComponent * 0.587 + rgb.blueComponent * 0.114 > 0.62
         let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 13 + width, weight: .bold),
             .foregroundColor: light ? NSColor.black : NSColor.white]
-        let size = (text as NSString).size(withAttributes: attrs)
-        (text as NSString).draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2), withAttributes: attrs)
+        let label = NSAttributedString(string: text, attributes: attrs)
+        let size = label.size()
+        label.draw(at: CGPoint(x: rect.midX - size.width / 2, y: rect.midY - size.height / 2))
     }
 }
 

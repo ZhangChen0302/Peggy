@@ -38,6 +38,13 @@ func checkShelf(_ drawer: Drawer, hooks: Hooks) async {
         check(shelf.current.entries.count == 3, "deduplicate by path not name")
         shelf.trays[0].name = "工作资料"
         let tray = shelf.current
+        for entry in tray.entries.prefix(2) {
+            shelf.inspect(entry)
+            await Task.yield()
+            let previews = NSApp.windows.filter { $0.isVisible && $0.peggyLabel == "文件预览" }
+            check(previews.count == 1 && previews.first?.title == entry.url.lastPathComponent, "open and replace Quick Look preview")
+        }
+        NSApp.windows.first { $0.isVisible && $0.peggyLabel == "文件预览" }?.close()
         shelf.selected = [tray.entries[0].id]
         check(shelf.chosen.map(\.url) == [a], "share selected file only")
         shelf.selected.removeAll()

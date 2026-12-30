@@ -703,12 +703,13 @@ final class ShotCanvas: NSView {
 
     private func tag(_ text: String, at point: CGPoint) -> CGRect {
         let attrs: [NSAttributedString.Key: Any] = [.font: NSFont.monospacedDigitSystemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white]
-        let size = (text as NSString).size(withAttributes: attrs)
+        let label = NSAttributedString(string: text, attributes: attrs)
+        let size = label.size()
         let r = CGRect(x: max(visible.minX + 4, min(point.x, visible.maxX - size.width - 20)),
                        y: max(visible.minY + 4, min(point.y, visible.maxY - 30)), width: ceil(size.width) + 16, height: 25)
         NSColor.black.withAlphaComponent(0.8).setFill()
         NSBezierPath(roundedRect: r, xRadius: 6, yRadius: 6).fill()
-        (text as NSString).draw(at: CGPoint(x: r.minX + 8, y: r.minY + 5), withAttributes: attrs)
+        label.draw(at: CGPoint(x: r.minX + 8, y: r.minY + 5))
         return r
     }
 

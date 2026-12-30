@@ -222,7 +222,10 @@ final class FileShelf: NSObject, ObservableObject, NSWindowDelegate {
         win.isReleasedWhenClosed = false
         win.title = entry.url.lastPathComponent
         win.peggyLabel = "文件预览"
-        let view = QLPreviewView(frame: win.contentView!.bounds, style: .normal)!
+        guard let bounds = win.contentView?.bounds, let view = QLPreviewView(frame: bounds, style: .normal) else {
+            notice = "无法启动快速预览，请在访达中打开文件"
+            return
+        }
         view.previewItem = entry.url as NSURL
         win.contentView = view
         win.delegate = self

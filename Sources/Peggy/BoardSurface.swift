@@ -479,8 +479,9 @@ final class BoardDocument: NSView {
         let style = NSMutableParagraphStyle()
         style.alignment = center ? .center : .left
         style.lineBreakMode = .byTruncatingTail
-        (string as NSString).draw(in: CGRect(x: box.minX, y: box.midY - 8, width: box.width, height: 18),
-            withAttributes: [.font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: color, .paragraphStyle: style])
+        let line = NSAttributedString(string: string, attributes: [
+            .font: NSFont.systemFont(ofSize: 12, weight: .semibold), .foregroundColor: color, .paragraphStyle: style])
+        line.draw(in: CGRect(x: box.minX, y: box.midY - 8, width: box.width, height: 18))
     }
     func copyVisible(to pasteboard: NSPasteboard) -> Bool {
         finishText()

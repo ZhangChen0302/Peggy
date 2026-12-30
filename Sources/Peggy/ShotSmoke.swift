@@ -154,6 +154,13 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
         let prefs = UserDefaults(suiteName: "local.peggy.smoke")!
         prefs.removeObject(forKey: "annotation.colors.v1")
         defer { prefs.removeObject(forKey: "annotation.colors.v1") }
+        let fixtureFrame = ShotFrame(image: image, bounds: CGRect(origin: .zero, size: size))
+        let anchor = CGPoint(x: rect.minX + 12, y: rect.maxY - 12)
+        let mixed = ShotMark(tool: .text, start: anchor, end: anchor, color: .red, width: 3, text: "标注 👩🏽‍💻 e\u{301} · مرحبا")
+        let badge = ShotMark(tool: .number, start: rect.origin, end: rect.origin, color: .blue, width: 3, text: "12")
+        check(rect.contains(mixed.textFrame) && !mixed.textFrame.isEmpty &&
+              (0..<12).allSatisfy { _ in autoreleasepool { fixtureFrame.render(rect, marks: [mixed, badge]) != nil } },
+              "repeat mixed-script text and badge rendering with fallback fonts")
         controller.showLive(on: screen)
         guard let overlay = controller.canvas else { exit(1) }
         check(overlay.live && !overlay.isOpaque && overlay.tool == .pen, "transparent drawing layer")
@@ -1205,6 +1212,15 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
             check(canvas.files.isEmpty && current.cards.isEmpty && current.selection.isEmpty, "confirmed removal clears selected copies")
             let recovery = ShotBoard(testing: true, testRoot: rootFolder)
             check(recovery.removedCount == 2 && recovery.files.isEmpty, "recovery survives restart")
+            let corrupt = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+            defer { try? FileManager.default.removeItem(at: corrupt) }
+            do {
+                try FileManager.default.createDirectory(at: corrupt, withIntermediateDirectories: true)
+                let card = try JSONSerialization.jsonObject(with: JSONEncoder().encode(placed[0]))
+                let record: [String: Any] = ["names": [placed[0].name], "layout": [card, card], "marks": [], "markOrder": []]
+                try JSONSerialization.data(withJSONObject: record).write(to: corrupt.appending(path: "removed.json"))
+                check(ShotBoard(testing: true, testRoot: corrupt).removedCount == 0, "reject duplicate cards in removal record")
+            } catch { check(false, "prepare corrupt removal record") }
             current.undoLayout()
             check(current.cards == placed && current.marks == baseline, "undo removal restores positions and annotations")
             canvas.switchPage(pageID)

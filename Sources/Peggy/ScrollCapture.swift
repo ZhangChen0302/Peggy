@@ -37,7 +37,9 @@ struct ScrollRows {
         ctx.interpolationQuality = .medium
         ctx.draw(image, in: CGRect(x: 0, y: 0, width: w, height: height))
         guard let data = ctx.data else { return nil }
-        samples = Array(UnsafeBufferPointer(start: data.assumingMemoryBound(to: UInt8.self), count: w * height))
+        samples = withExtendedLifetime(ctx) {
+            Array(UnsafeRawBufferPointer(start: data, count: w * image.height))
+        }
     }
 
     func shift(to next: Self) -> Int? {

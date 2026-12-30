@@ -225,6 +225,7 @@ final class ShotBoard: NSObject, ObservableObject, NSWindowDelegate {
         removal = nil
         if let data = try? Data(contentsOf: removalURL),
            let saved = try? JSONDecoder().decode(Removal.self, from: data),
+           Set(saved.layout.map(\.name)).count == saved.layout.count,
            saved.names.allSatisfy({ $0.hasPrefix("Peggy-") && $0.hasSuffix(".png") && !$0.contains("/") }) {
             removal = saved
         }
