@@ -17,6 +17,9 @@ func checkScreenshot(_ drawer: Drawer, hooks: Hooks, sample: (String) -> Void = 
     drawer.editor.openLibrary(at: 0)
     try? await Task.sleep(for: .milliseconds(350))
     guard let panel = drawer.panel else { exit(2) }
+    let capturePolicy = CaptureWindows(windows: NSApp.windows)
+    let drawerID = CGWindowID(panel.windowNumber)
+    check(capturePolicy.excluded.contains(drawerID) && !capturePolicy.canSnap(drawerID, layer: 0), "exclude drawer from pixels and snap targets")
     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
         let point = NSPoint(x: drawer.edge == .left ? 532 : 166, y: panel.frame.height - 130)
         if let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: [],

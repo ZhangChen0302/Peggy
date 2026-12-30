@@ -97,7 +97,7 @@ final class InkPalette {
     }
 }
 
-private final class PalettePanel: TranslationWindow {
+private final class PalettePanel: TranslationWindow, CaptureHelper {
     override var canBecomeKey: Bool { true }
 }
 

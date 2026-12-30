@@ -7,7 +7,7 @@ private final class BoardHost<Content: View>: PopupHost<Content> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 }
 
-final class FloatingPanel: NSPanel {
+final class FloatingPanel: NSPanel, CaptureHelper {
     private let corners = PanelCorners()
     var editing = false
     var newGesture: (() -> Void)?

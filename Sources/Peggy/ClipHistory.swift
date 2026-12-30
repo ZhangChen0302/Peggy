@@ -198,7 +198,7 @@ final class ClipHistory: ObservableObject {
     private func showCopied(on screen: NSScreen?) {
         guard let area = screen?.visibleFrame else { return }
         toastTimeout?.cancel()
-        let toast = copyToast ?? NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
+        let toast = copyToast ?? CaptureHelperPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel],
                                          backing: .buffered, defer: false)
         if copyToast == nil {
             toast.isOpaque = false

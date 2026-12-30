@@ -284,7 +284,7 @@ final class FileShelf: NSObject, ObservableObject, NSWindowDelegate {
     func compact(at point: CGPoint) {
         if strip != nil { return }
         panel?.close()
-        let win = NSPanel(contentRect: CGRect(x: 0, y: 0, width: 278, height: 68), styleMask: [.borderless,.nonactivatingPanel], backing: .buffered, defer: false)
+        let win = CaptureHelperPanel(contentRect: CGRect(x: 0, y: 0, width: 278, height: 68), styleMask: [.borderless,.nonactivatingPanel], backing: .buffered, defer: false)
         win.level = .floating
         win.backgroundColor = .clear
         win.isOpaque = false

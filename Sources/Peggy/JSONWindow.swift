@@ -19,13 +19,6 @@ private final class JSONPanel: TranslationWindow {
 
 @MainActor
 final class JSONWindow: NSObject, ObservableObject, NSWindowDelegate {
-    static var captureIDs: Set<CGWindowID> {
-        Set(NSApp.windows.compactMap { window in
-            guard window is JSONPanel, window.isVisible, !window.isMiniaturized else { return nil }
-            return CGWindowID(exactly: window.windowNumber)
-        })
-    }
-
     @Published var pages = [JSONPage("JSON 1")]
     @Published var index = 0
     @Published var closing: JSONPage?

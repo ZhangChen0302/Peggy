@@ -105,7 +105,7 @@ Press ⌘F in the map to find a key, value or JSONPath such as `$.items[?(@.pric
 
 Long labels wrap. For text over 1,024 characters, select the node to view its full content. Large documents start with deeper branches folded. Objects and arrays with more than 40 children have a page menu with a Show All option. Search jumps to the matching page and array indices stay unchanged.
 
-PNG exports include expanded nodes outside the viewport and only the current page of paginated branches. Fold branches or switch to paging if the image is too large. Peggy screenshots include visible JSON tool windows. Check for sensitive values before sharing.
+PNG exports include expanded nodes outside the viewport and only the current page of paginated branches. Fold branches or switch to paging if the image is too large. Screenshots and scrolling captures retain visible tool windows, including clipboard history, settings and pins. Only helper windows such as the drawer, quick bar, selection outline, toolbars and hover hints are excluded. Check for sensitive values before sharing.
 
 <p align="center"><img src="assets/json-map.png" width="850" alt="Interactive JSON mind map" /></p>
 <p align="center"><img src="assets/json-node-edit.png" width="850" alt="JSON node editor" /></p>

@@ -2,14 +2,6 @@ import AppKit
 import ScreenCaptureKit
 import PeggyCore
 
-@MainActor
-func peggyCaptureFilter(_ content: SCShareableContent, display: SCDisplay) -> SCContentFilter {
-    let ids = JSONWindow.captureIDs
-    let own = content.applications.filter { $0.processID == getpid() }
-    let documents = content.windows.filter { ids.contains($0.windowID) && $0.owningApplication?.processID == getpid() }
-    return SCContentFilter(display: display, excludingApplications: own, exceptingWindows: documents)
-}
-
 enum ShotAction: String, CaseIterable {
     case screenshot, shotCopy, shotPin, shotAgain, ocr, ocrReview, pickColor, pickSeries, scanQR, liveInk
 
@@ -47,7 +39,7 @@ enum ShotAction: String, CaseIterable {
     }
 }
 
-private final class ShotPanel: TranslationWindow {
+private final class ShotPanel: TranslationWindow, CaptureHelper {
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
     var onClose: (() -> Void)?
@@ -106,13 +98,13 @@ final class Screenshot {
     }
 
     // WindowServer returns front-to-back Quartz coordinates, including on secondary displays.
-    private static func windowTargets(_ display: CGRect) -> [CGRect] {
+    private static func windowTargets(_ display: CGRect, policy: CaptureWindows) -> [CGRect] {
         guard let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                         kCGNullWindowID) as? [[String: Any]] else { return [] }
-        let ids = JSONWindow.captureIDs
         return windows.compactMap { info in
-            let document = (info[kCGWindowNumber as String] as? CGWindowID).map(ids.contains) == true
-            guard document || (info[kCGWindowLayer as String] as? Int == 0 && info[kCGWindowOwnerPID as String] as? Int32 != getpid()),
+            guard let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  let layer = info[kCGWindowLayer as String] as? Int,
+                  policy.canSnap(id, layer: layer),
                   (info[kCGWindowAlpha as String] as? Double ?? 1) > 0.05,
                   let bounds = info[kCGWindowBounds as String] as? NSDictionary,
                   let rect = CGRect(dictionaryRepresentation: bounds) else { return nil }
@@ -139,7 +131,8 @@ final class Screenshot {
             do {
                 let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
                 guard let display = content.displays.first(where: { $0.displayID == displayID }) else { throw CocoaError(.fileReadUnknown) }
-                let filter = peggyCaptureFilter(content, display: display)
+                let policy = CaptureWindows(windows: NSApp.windows)
+                let filter = policy.filter(content, display: display)
                 if #available(macOS 14.2, *) { filter.includeMenuBar = true }
                 let config = SCStreamConfiguration()
                 if action.isColor { config.colorSpaceName = CGColorSpace.sRGB }
@@ -157,7 +150,7 @@ final class Screenshot {
                 if action == .shotAgain, let previous, previous.display == displayID, previous.frame == screen.frame,
                    previous.pixels == CGSize(width: image.width, height: image.height) { initial = previous.selection }
                 let snap = initial.isEmpty && [.screenshot, .shotAgain, .shotPin, .shotCopy].contains(action)
-                let targets = snap ? Self.windowTargets(display.frame) : []
+                let targets = snap ? Self.windowTargets(display.frame, policy: policy) : []
                 present(image, screen: screen, action: action, initial: initial)
                 canvas?.installWindows(targets, pointer: CGPoint(x: NSEvent.mouseLocation.x - screen.frame.minX, y: NSEvent.mouseLocation.y - screen.frame.minY))
             } catch {
@@ -555,7 +548,7 @@ extension Screenshot {
         let bar = canvas.liveBar
         bar.removeFromSuperview()
         let size = bar.fittingSize
-        let tools = NSPanel(contentRect: CGRect(x: screen.visibleFrame.midX - size.width / 2,
+        let tools = CaptureHelperPanel(contentRect: CGRect(x: screen.visibleFrame.midX - size.width / 2,
             y: screen.visibleFrame.minY + 28, width: size.width, height: size.height),
             styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         tools.contentView = bar

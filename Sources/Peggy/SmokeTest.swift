@@ -240,7 +240,7 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         let folded = page.map?.layout.image()
         page.map = nil
         check((folded?.width ?? 0) < 1000 && folded != nil, "fold mind map branches")
-        check(JSONWindow.captureIDs.contains(CGWindowID(panel.windowNumber)), "JSON panel included in capture filter")
+        check(CaptureWindows(windows: NSApp.windows).tools.contains(CGWindowID(panel.windowNumber)), "JSON panel included in capture filter")
         let items = (0..<799).map { "\"示例节点 \($0)\"" }.joined(separator: ",")
         let title = String(repeating: "业务中断诊断与异常分析示例", count: 5)
         let large = JSONPage("Large")
@@ -519,6 +519,9 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
             guard let button = accessory.view.subviews.first as? NSButton else { exit(4) }
             button.performClick(nil)
             check(accessory.pinned && win.level == .floating, peg.title + " pin button")
+            let policy = CaptureWindows(windows: NSApp.windows)
+            let id = CGWindowID(win.windowNumber)
+            check(!policy.excluded.contains(id) && policy.canSnap(id, layer: win.level.rawValue), peg.title + " retained and snappable when pinned")
             let area = first.screen.visibleFrame
             win.setFrame(CGRect(x: area.minX + 40, y: area.minY + 58, width: 850, height: 490), display: true)
             await wait(250)
