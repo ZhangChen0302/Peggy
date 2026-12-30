@@ -81,6 +81,36 @@ import PeggyCore
         return JSONMindMap(cards: cards, paper: paper, size: CGSize(width: w, height: h))
     }
 
+    // Positions are relative to the automatic layout. Children inherit their parent's shift.
+    func positioned(_ shifts: [Int: CGPoint]) -> JSONMindMap {
+        guard !shifts.isEmpty else { return self }
+        var moved = cards
+        var bounds = CGRect.null
+        for (index, card) in cards.enumerated() {
+            var d = shifts[card.id] ?? .zero
+            if let parent = card.parent {
+                d.x += moved[parent].frame.minX - cards[parent].frame.minX
+                d.y += moved[parent].frame.minY - cards[parent].frame.minY
+            }
+            moved[index].frame = card.frame.offsetBy(dx: d.x, dy: d.y)
+            bounds = bounds.union(moved[index].frame)
+        }
+        let area = bounds.insetBy(dx: -36, dy: -34).integral
+        for i in moved.indices {
+            moved[i].frame = moved[i].frame.offsetBy(dx: -area.minX, dy: -area.minY)
+        }
+        return JSONMindMap(cards: moved, paper: paper, size: area.size)
+    }
+
+    private func endpoints(_ a: CGRect, _ b: CGRect) -> (CGPoint, CGPoint) {
+        if a.maxX <= b.minX || b.maxX <= a.minX {
+            return (CGPoint(x: a.midX < b.midX ? a.maxX : a.minX, y: a.midY),
+                    CGPoint(x: a.midX < b.midX ? b.minX : b.maxX, y: b.midY))
+        }
+        return (CGPoint(x: a.midX, y: a.midY < b.midY ? a.maxY : a.minY),
+                CGPoint(x: b.midX, y: a.midY < b.midY ? b.minY : b.maxY))
+    }
+
     func image() -> CGImage? {
         let w = Int(size.width), h = Int(size.height)
         guard w <= 8192, h <= 8192, w*h <= 6_000_000,
@@ -103,20 +133,28 @@ import PeggyCore
             guard let parent = card.parent else { continue }
             let a = cards[parent].frame, b = card.frame
             guard visible.intersects(a.union(b)) else { continue }
-            let mid = (a.maxX + b.minX)/2
+            let (start, end) = endpoints(a, b)
             let edge = NSBezierPath()
-            edge.move(to: CGPoint(x: a.maxX, y: a.midY))
-            edge.curve(to: CGPoint(x: b.minX, y: b.midY), controlPoint1: CGPoint(x: mid, y: a.midY),
-                       controlPoint2: CGPoint(x: mid, y: b.midY))
+            edge.move(to: start)
+            if start.y == a.midY {
+                let mid = (start.x + end.x)/2
+                edge.curve(to: end, controlPoint1: CGPoint(x: mid, y: start.y), controlPoint2: CGPoint(x: mid, y: end.y))
+            } else {
+                let mid = (start.y + end.y)/2
+                edge.curve(to: end, controlPoint1: CGPoint(x: start.x, y: mid), controlPoint2: CGPoint(x: end.x, y: mid))
+            }
             edge.lineWidth = 2
             card.tint.withAlphaComponent(0.65).setStroke()
             edge.stroke()
         }
-        for card in cards {
+        let order = selected.map { id in cards.filter { $0.id != id } + cards.filter { $0.id == id } } ?? cards
+        for card in order {
             let r = card.frame
             guard visible.intersects(r.insetBy(dx: -12, dy: -4)) else { continue }
             let path = NSBezierPath(roundedRect: r, xRadius: 12, yRadius: 12)
             let root = card.parent == nil
+            paper.setFill()
+            path.fill()
             (root ? card.tint : card.tint.withAlphaComponent(0.09)).setFill()
             path.fill()
             if card.id == selected {
@@ -124,9 +162,10 @@ import PeggyCore
                 card.tint.setStroke()
             } else { card.tint.withAlphaComponent(0.42).setStroke() }
             path.stroke()
-            if !root {
+            if let parent = card.parent {
+                let end = endpoints(cards[parent].frame, r).1
                 card.tint.setFill()
-                NSBezierPath(ovalIn: CGRect(x: r.minX-3, y: r.midY-3, width: 6, height: 6)).fill()
+                NSBezierPath(ovalIn: CGRect(x: end.x-3, y: end.y-3, width: 6, height: 6)).fill()
             }
             card.title.draw(in: CGRect(x: r.minX+16, y: r.midY-(root ? 24 : 20), width: r.width-31, height: 24))
             card.detail.draw(in: CGRect(x: r.minX+16, y: r.midY+3, width: r.width-31, height: 20))

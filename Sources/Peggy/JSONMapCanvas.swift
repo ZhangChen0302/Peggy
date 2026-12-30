@@ -8,6 +8,11 @@ import PeggyCore
     @Published var scale: CGFloat = 1
     @Published var offset = CGPoint.zero
     @Published var message = ""
+    private var automatic: JSONMindMap
+    private var shifts: [Int: CGPoint] = [:]
+    private var history: [[Int: CGPoint]] = []
+    var canUndo: Bool { !history.isEmpty }
+    var manual: Bool { !shifts.isEmpty }
     private(set) var folded: Set<Int>
     private(set) var dark: Bool
     private(set) var fitting = true
@@ -24,6 +29,7 @@ import PeggyCore
         for level in [0,3,2,1] {
             let folds = Self.folds(tree, level)
             if let map = JSONMindMap.layout(tree, dark: dark, folded: folds) {
+                automatic = map
                 layout = map
                 folded = folds
                 if level > 0 { message = "节点较多，已折叠至第 \(level) 层" }
@@ -67,10 +73,50 @@ import PeggyCore
             message = "最多显示 500 个节点，请先折叠其他分支"
             return false
         }
-        layout = next
+        automatic = next
+        layout = next.positioned(shifts)
         folded = folds
         message = ""
         return true
+    }
+
+    private func checkpoint() {
+        history.append(shifts)
+        if history.count > 50 { history.removeFirst() }
+    }
+
+    func move(_ id: Int, by delta: CGPoint, starting: Bool) {
+        guard id != 0 else { pan(delta); return }
+        if starting {
+            checkpoint()
+            selected = id
+            message = ""
+        }
+        shifts[id, default: .zero].x += delta.x/scale
+        shifts[id, default: .zero].y += delta.y/scale
+        reposition()
+    }
+
+    private func reposition() {
+        // Expanding the export bounds must not move the canvas beneath the pointer.
+        let old = layout
+        layout = automatic.positioned(shifts)
+        let a = old.cards[0].frame, b = layout.cards[0].frame
+        pan(CGPoint(x: (a.midX-b.midX+(layout.size.width-old.size.width)/2)*scale,
+                    y: (a.midY-b.midY+(layout.size.height-old.size.height)/2)*scale))
+    }
+
+    func undo() {
+        guard let previous = history.popLast() else { return }
+        shifts = previous
+        reposition()
+    }
+
+    func resetLayout() {
+        checkpoint()
+        shifts.removeAll()
+        layout = automatic
+        fit()
     }
 
     func toggle(_ card: JSONMindMap.Card) {
@@ -88,6 +134,7 @@ import PeggyCore
     let session: JSONMapSession
     let page: JSONPage
     var board = NSPasteboard.general
+    private var dragID: Int?
     private var start: CGPoint?
     private var last: CGPoint?
     override var isFlipped: Bool { true }
@@ -157,9 +204,18 @@ import PeggyCore
     override func scrollWheel(with event: NSEvent) {
         zoom(exp(event.scrollingDeltaY * (event.hasPreciseScrollingDeltas ? 0.008 : 0.12)), event)
     }
+    private func hit(_ point: CGPoint) -> JSONMindMap.Card? {
+        func contains(_ card: JSONMindMap.Card) -> Bool {
+            card.frame.contains(point) || (card.toggle != nil && card.handle.insetBy(dx: -3, dy: -3).contains(point))
+        }
+        return session.layout.cards.first { $0.id == session.selected && contains($0) }
+            ?? session.layout.cards.last(where: contains)
+    }
+
     override func mouseDown(with event: NSEvent) {
         window?.makeFirstResponder(self)
         start = point(event)
+        dragID = hit(local(point(event)))?.id
         last = nil
     }
     override func mouseDragged(with event: NSEvent) {
@@ -168,16 +224,19 @@ import PeggyCore
         let delta = CGPoint(x: p.x-previous.x, y: p.y-previous.y)
         guard last != nil || hypot(delta.x, delta.y) > 3 else { return }
         NSCursor.closedHand.set()
-        session.pan(delta)
+        if let dragID {
+            if last == nil { page.notice = "" }
+            session.move(dragID, by: delta, starting: last == nil)
+        } else { session.pan(delta) }
         last = p
     }
     override func mouseUp(with event: NSEvent) {
-        defer { start = nil; last = nil; window?.invalidateCursorRects(for: self) }
+        defer { dragID = nil; start = nil; last = nil; window?.invalidateCursorRects(for: self) }
         guard start != nil, last == nil else { return }
         let p = local(point(event))
         page.notice = ""
         session.message = ""
-        for card in session.layout.cards {
+        if let card = hit(p), card.id == dragID {
             if card.toggle != nil && card.handle.insetBy(dx: -3, dy: -3).contains(p) {
                 session.toggle(card)
                 return
@@ -217,6 +276,9 @@ struct JSONMapPanel: View {
                         Button("展开到第 \(level) 层") { session.depth(level) }
                     }
                 }.fixedSize()
+                Button { session.undo() } label: { Image(systemName: "arrow.uturn.backward") }
+                    .keyboardShortcut("z").disabled(!session.canUndo).actionHint("撤销布局调整 ⌘Z")
+                Button("自动布局") { session.resetLayout() }.disabled(!session.manual).actionHint("恢复自动排布")
                 Button { page.dark.toggle(); session.theme(page.dark) } label: {
                     Image(systemName: page.dark ? "sun.max" : "moon")
                 }.actionHint("切换深浅主题")
@@ -240,7 +302,7 @@ struct JSONMapPanel: View {
                     Button("复制路径") { page.copy(session.tree.nodes[id].path) }
                     Button("复制值") { page.copy(session.tree.value(id)) }
                 } else {
-                    Text("滚轮或捏合缩放 · 拖动画布 · 点 ± 收放分支 · 点击节点复制路径")
+                    Text("拖节点移动分支 · 拖空白平移 · 滚轮缩放 · 点 ± 收放 · 点击节点复制路径")
                 }
                 Spacer()
                 Text(session.message.isEmpty ? page.notice : session.message).foregroundStyle(.secondary)

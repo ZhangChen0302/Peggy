@@ -100,6 +100,43 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         check(session.layout.image()?.shotPNG == (try? Data(contentsOf: URL(fileURLWithPath: ".build/json-card-false.png"))), "export ignores viewport and handles")
         await wait(250)
         captureJSON("json-map")
+        func center(_ path: String) -> CGPoint {
+            let card = session.layout.cards.first { session.tree.nodes[$0.id].path == path }!
+            let r = canvas.screenRect(card.frame)
+            return CGPoint(x: r.midX, y: r.midY)
+        }
+        func dragNode(_ path: String, _ delta: CGPoint) {
+            let p = center(path)
+            let end = CGPoint(x: p.x+delta.x, y: p.y+delta.y)
+            mouse(.leftMouseDown, p)
+            mouse(.leftMouseDragged, CGPoint(x: p.x+delta.x/2, y: p.y+delta.y/2))
+            mouse(.leftMouseDragged, end)
+            mouse(.leftMouseUp, end)
+        }
+        let branch = center("$.tools"), other = center("$.settings"), child = center("$.tools[1]")
+        let savedCount = board.changeCount
+        let width = session.layout.size.width
+        dragNode("$.tools", CGPoint(x: 126, y: -25))
+        check(abs(center("$.tools").x - branch.x - 126) < 0.01 && abs(center("$.tools[1]").y - child.y + 25) < 0.01, "drag branch and descendants at fit zoom")
+        check(abs(center("$.settings").x - other.x) < 0.01 && savedCount == board.changeCount, "stationary sibling and untouched pasteboard")
+        check((session.layout.image()?.width ?? 0) > Int(width*2), "expand PNG to include moved branch")
+        dragNode("$.tools[1]", CGPoint(x: 65, y: 0))
+        check(abs(center("$.tools[1]").x - child.x - 191) < 0.01 && abs(center("$.tools").x - branch.x - 126) < 0.01, "independent leaf move")
+        click(toolsHandle())
+        click(toolsHandle())
+        session.theme(true)
+        session.theme(false)
+        check(abs(center("$.tools[1]").x - child.x - 191) < 0.01, "retain placement across folds and themes")
+        session.undo()
+        check(abs(center("$.tools[1]").x - child.x - 126) < 0.01, "undo whole drag")
+        session.resetLayout()
+        check(abs(center("$.tools").x - branch.x) < 0.01 && !session.manual, "restore automatic layout")
+        session.undo()
+        check(session.manual && session.layout.size.width > width, "undo layout reset")
+        session.fit()
+        await wait(220)
+        captureJSON("json-moved")
+        session.resetLayout()
         page.map?.depth(1)
         let folded = page.map?.layout.image()
         page.map = nil
