@@ -11,6 +11,7 @@ struct JSONComparison {
             addedOrRemoved ? NSRange(location: field, length: NSMaxRange(value) - field) : value
         }
     }
+    var containers: [(left: Int, right: Int)] = []
     var anchors: [(left: Int, right: Int)] = []
     var changes: [TextDiff.JSONChange] = []
     var left: [String] = [], right: [String] = []
@@ -70,7 +71,10 @@ struct JSONComparison {
     private mutating func visit(_ lhs: Located?, _ rhs: Located?, path: String) throws {
         if let lhs, let rhs {
             anchors.append((lhs.field, rhs.field))
-            if let l = lhs.close, let r = rhs.close { anchors.append((l, r)) }
+            if let l = lhs.close, let r = rhs.close {
+                containers.append((lhs.value.location, rhs.value.location))
+                anchors.append((l, r))
+            }
         }
         let a = lhs?.raw, b = rhs?.raw
         try Task.checkCancellation()

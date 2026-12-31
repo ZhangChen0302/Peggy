@@ -5,6 +5,7 @@ public struct TextDiff: Sendable {
         public let path: String
         public let left, right: NSRange?
     }
+    public private(set) var jsonContainers: [(left: Int, right: Int)] = []
     public private(set) var jsonAnchors: [(left: Int, right: Int)] = []
     public private(set) var jsonChanges: [JSONChange] = []
 
@@ -27,6 +28,7 @@ public struct TextDiff: Sendable {
         var budget = 2_000_000
         if json {
             let comparison = try JSONComparison(lhs, rhs, ignoreCase: ignoreCase)
+            jsonContainers = comparison.containers
             jsonAnchors = comparison.anchors.sorted { $0.left < $1.left }
             jsonChanges = comparison.changes
             original = comparison.left

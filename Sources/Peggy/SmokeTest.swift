@@ -487,6 +487,38 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         guard let preview = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
         view.cacheDisplay(in: view.bounds, to: preview)
         try! preview.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/json-view.png"))
+        func clickFold(_ editor: DiffTextView, _ token: String) {
+            let point = editor.convert(CGPoint(x: 44, y: editor.textContainerOrigin.y + baseline(editor, token) - 5), to: nil)
+            let event = NSEvent.mouseEvent(with: .leftMouseDown, location: point, modifierFlags: [],
+                timestamp: 0, windowNumber: reopened.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1)!
+            editor.mouseDown(with: event)
+        }
+        let full = baseline(source, "legacy")
+        let formatted = (model.left, model.right)
+        clickFold(source, "server")
+        await wait(150)
+        let folded = baseline(source, "legacy")
+        check(folded < full && folded == baseline(revised, "cache"), "gutter folds paired objects despite different line numbers")
+        clickFold(revised, "items")
+        await wait(150)
+        check(baseline(source, "legacy") < folded && baseline(source, "legacy") == baseline(revised, "cache"),
+              "array folds from revised pane")
+        view.cacheDisplay(in: view.bounds, to: preview)
+        try! preview.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/json-folded-diff.png"))
+        check(source.string == formatted.0 && revised.string == formatted.1, "folds preserve both entire JSON buffers")
+        clickFold(source, "{")
+        await wait(100)
+        clickFold(revised, "{")
+        await wait(150)
+        check(baseline(source, "legacy") < folded, "expanding parent retains nested folds")
+        guard let port = model.result?.jsonChanges.firstIndex(where: { $0.path == "$.server.port" }) else { exit(2) }
+        model.locate(port)
+        await wait(150)
+        check(baseline(source, "8080") == baseline(revised, "8090") && baseline(source, "items") > baseline(source, "8080"),
+              "jump reveals hidden difference")
+        clickFold(source, "items")
+        await wait(150)
+        check(baseline(source, "legacy") == full, "reopening both containers restores alignment")
         model.locate(1)
         check(model.current == 1 && highlighted(revised, "8090"), "navigate formatted JSON in place")
         source.undoManager?.undo()

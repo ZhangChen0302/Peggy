@@ -11,6 +11,8 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
     let original: Bool
     private let lineHeight: CGFloat = 22
     private var starts = [0]
+    private let folds = FoldLayout()
+    private var foldedChanges = Set<Int>()
     private var gaps: [Int: CGFloat] = [:]
     private var marks = Set<Int>()
     private var targets: [Int] = []
@@ -96,6 +98,7 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
         }
         let input = original ? model.left : model.right
         if !string.utf8.elementsEqual(input.utf8) {
+            resetFolds()
             string = input
             history.removeAllActions()
             setSelectedRange(NSRange(location: 0, length: 0))
@@ -148,6 +151,7 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
         }
         for (x, z) in anchors {
             guard z >= lastR, x < (textStorage?.length ?? 0), z < (peer.textStorage?.length ?? 0) else { return false }
+            if folds.visibleStart(x) != x || peer.folds.visibleStart(z) != z { continue }
             while l + 1 < starts.count && starts[l + 1] <= x { l += 1 }
             while r + 1 < peer.starts.count && peer.starts[r + 1] <= z { r += 1 }
             if starts[l] > lastL && peer.starts[r] > lastR {
@@ -170,6 +174,7 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
     }
 
     override func didChangeText() {
+        resetFolds()
         super.didChangeText()
         guard let model, !hasMarkedText() else { return }
         if original { model.left = string } else { model.right = string }
@@ -177,6 +182,7 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
 
     private func decorate(_ diff: TextDiff?) {
         guard let layout = layoutManager else { return }
+        resetFolds()
         let hadGaps = !gaps.isEmpty
         gaps.removeAll(keepingCapacity: true)
         marks.removeAll(keepingCapacity: true)
@@ -191,6 +197,8 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
             starts.append(next)
         }
         if let diff, model?.json == true {
+            folds.index = JSONFolds(string)
+            window?.invalidateCursorRects(for: self)
             for change in diff.jsonChanges {
                 guard let range = original ? change.left : change.right, NSMaxRange(range) <= ns.length else { continue }
                 layout.addTemporaryAttribute(.backgroundColor, value: color.withAlphaComponent(0.30),
@@ -250,7 +258,99 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
 
     func layoutManager(_ layoutManager: NSLayoutManager, paragraphSpacingBeforeGlyphAt glyphIndex: Int,
                        withProposedLineFragmentRect rect: NSRect) -> CGFloat {
-        gaps[layoutManager.characterIndexForGlyph(at: glyphIndex)] ?? 0
+        gaps[folds.visibleStart(layoutManager.characterIndexForGlyph(at: glyphIndex))] ?? 0
+    }
+
+    func layoutManager(_ manager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>,
+                       properties: UnsafePointer<NSLayoutManager.GlyphProperty>,
+                       characterIndexes: UnsafePointer<Int>, font: NSFont, forGlyphRange range: NSRange) -> Int {
+        folds.layoutManager(manager, shouldGenerateGlyphs: glyphs, properties: properties,
+                            characterIndexes: characterIndexes, font: font, forGlyphRange: range)
+    }
+
+    private func resetFolds() {
+        guard !folds.index.rows.isEmpty else { return }
+        if !folds.collapsed.isEmpty, let layoutManager { folds.update(layoutManager, reset: true) }
+        folds.index = JSONFolds("")
+        foldedChanges.removeAll()
+        window?.invalidateCursorRects(for: self)
+    }
+
+    private func applyFold(_ row: Int, closed: Bool, changed: Bool) {
+        guard let layout = layoutManager, let container = textContainer, let range = folds.index.rows[row] else { return }
+        if closed {
+            folds.collapsed.insert(row)
+            if changed { foldedChanges.insert(row) }
+            if range.contains(selectedRange().location) {
+                setSelectedRange(NSRange(location: row, length: 0))
+            }
+        } else {
+            folds.collapsed.remove(row)
+            foldedChanges.remove(row)
+        }
+        folds.update(layout)
+        layout.ensureLayout(for: container)
+        sizeToFit()
+        window?.invalidateCursorRects(for: self)
+        needsDisplay = true
+    }
+
+    private func toggleFold(_ row: Int) {
+        guard let model, !model.busy, let diff = model.result, !hasMarkedText(),
+              let opening = folds.index.openings[row], let range = folds.index.rows[row] else { return }
+        let peer = original ? model.rightView : model.leftView
+        guard peer?.hasMarkedText() != true else { return }
+        let pair = diff.jsonContainers.first { (original ? $0.left : $0.right) == opening }
+        let other = pair.flatMap { pair in
+            peer?.folds.index.openings.first { $0.value == (original ? pair.right : pair.left) }?.key
+        }
+        let closed = !folds.collapsed.contains(row)
+        var changed = marks.contains(where: range.contains)
+        if let peer, let other, let otherRange = peer.folds.index.rows[other] {
+            changed = changed || peer.marks.contains(where: otherRange.contains)
+            peer.applyFold(other, closed: closed, changed: changed)
+        }
+        applyFold(row, closed: closed, changed: changed)
+        model.scheduleAlignment()
+    }
+
+    func revealFoldedChange(_ position: Int) {
+        for row in folds.collapsed where folds.index.rows[row]?.contains(position) == true {
+            toggleFold(row)
+        }
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        guard !folds.index.rows.isEmpty, let layout = layoutManager, let container = textContainer else { return }
+        let origin = textContainerOrigin
+        let visible = layout.glyphRange(forBoundingRect: visibleRect.offsetBy(dx: -origin.x, dy: -origin.y), in: container)
+        layout.enumerateLineFragments(forGlyphRange: visible) { rect, _, _, range, _ in
+            let row = self.folds.visibleStart(layout.characterIndexForGlyph(at: range.location))
+            if self.folds.index.rows[row] != nil {
+                self.addCursorRect(NSRect(x: 0, y: rect.minY + origin.y, width: 52, height: rect.height), cursor: .pointingHand)
+            }
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let point = convert(event.locationInWindow, from: nil)
+        if !folds.index.rows.isEmpty, let layout = layoutManager, let container = textContainer {
+            let y = point.y - textContainerOrigin.y
+            let glyph = layout.glyphIndex(for: CGPoint(x: 0, y: y), in: container)
+            if glyph < layout.numberOfGlyphs {
+                let rect = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+                let row = folds.visibleStart(layout.characterIndexForGlyph(at: glyph))
+                if y >= rect.minY, y < rect.maxY, folds.index.rows[row] != nil {
+                    let end = layout.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil).maxX
+                    if point.x < 52 || (folds.collapsed.contains(row) && (7...130).contains(point.x - textContainerOrigin.x - end)) {
+                        toggleFold(row)
+                        return
+                    }
+                }
+            }
+        }
+        super.mouseDown(with: event)
     }
 
     func jump(_ group: Int) {
@@ -281,18 +381,28 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
         let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
         var n = 0
         layout.enumerateLineFragments(forGlyphRange: glyphs) { fragment, _, _, range, _ in
-            let pos = layout.characterIndexForGlyph(at: range.location)
+            let pos = self.folds.visibleStart(layout.characterIndexForGlyph(at: range.location))
             while n < self.starts.count && self.starts[n] < pos { n += 1 }
             guard n < self.starts.count, self.starts[n] == pos else { return }
             // TextKit includes paragraph spacing in the fragment on some layouts.
             let padding = min(self.gaps[pos] ?? 0, max(0, fragment.height - 16))
             let line = NSRect(x: 0, y: origin.y + fragment.minY + padding, width: self.bounds.width, height: fragment.height - padding)
-            let changed = self.marks.contains(pos)
+            let closed = self.folds.collapsed.contains(pos)
+            let changed = self.marks.contains(pos) || self.foldedChanges.contains(pos)
             if changed && self.model?.json != true {
                 self.color.withAlphaComponent(0.11).setFill()
                 line.fill()
             }
-            let label = "\(n + 1)  " + (changed ? (self.original ? "−" : "+") : " ")
+            let foldable = self.folds.index.rows[pos] != nil
+            if foldable { FoldLayout.drawChevron(closed: closed, x: 44, y: line.midY) }
+            let symbol = changed && !foldable ? (self.original ? "−" : "+") : " "
+            let label = "\(n + 1)  " + symbol
+            if closed, let count = self.folds.index.counts[pos] {
+                let used = layout.lineFragmentUsedRect(forGlyphAt: range.location, effectiveRange: nil)
+                let hint = "…  \(count) 行" + (self.foldedChanges.contains(pos) ? " · 有差异" : "")
+                hint.draw(at: CGPoint(x: origin.x + used.maxX + 8, y: line.midY - 7),
+                          withAttributes: [.font: font, .foregroundColor: changed ? self.color : NSColor.controlAccentColor])
+            }
             let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: changed ? self.color : NSColor.secondaryLabelColor]
             let size = label.size(withAttributes: attrs)
             label.draw(at: CGPoint(x: 48 - size.width, y: line.midY - size.height / 2), withAttributes: attrs)

@@ -4,10 +4,11 @@ import AppKit
 /// Run only on validated JSON. The first container on each line owns its control.
 struct JSONFolds {
     var rows: [Int: Range<Int>] = [:]
+    var openings: [Int: Int] = [:]
     var counts: [Int: Int] = [:]
 
     init(_ source: String) {
-        var stack: [Int] = []
+        var stack: [(Int, Int)] = []
         var quoted = false, escaped = false, line = 0
         var starts = [0]
         var previous: UInt16 = 0
@@ -25,10 +26,11 @@ struct JSONFolds {
                 line = i + 1
                 if unit == 10 && previous == 13 { starts[starts.count - 1] = line }
                 else { starts.append(line) }
-            case 123, 91: stack.append(starts.count - 1)
+            case 123, 91: stack.append((starts.count - 1, i))
             case 125, 93:
-                guard let first = stack.popLast(), first + 2 < starts.count else { continue }
+                guard let (first, opening) = stack.popLast(), first + 2 < starts.count else { continue }
                 // Keep both delimiter lines intact, including their original line breaks.
+                openings[starts[first]] = opening
                 rows[starts[first]] = starts[first + 1]..<line
                 counts[starts[first]] = starts.count - first - 2
             default: break
@@ -41,6 +43,18 @@ final class FoldLayout: NSObject, NSLayoutManagerDelegate {
     var index = JSONFolds("")
     var collapsed = Set<Int>()
     private var hidden = IndexSet()
+
+    static func drawChevron(closed: Bool, x: CGFloat, y: CGFloat) {
+        let path = NSBezierPath()
+        path.move(to: CGPoint(x: x - (closed ? 2 : 3.5), y: y - (closed ? 3.5 : 2)))
+        path.line(to: CGPoint(x: x + (closed ? 2 : 0), y: y + (closed ? 0 : 2)))
+        path.line(to: CGPoint(x: x + (closed ? -2 : 3.5), y: y + (closed ? 3.5 : -2)))
+        path.lineWidth = 1.6
+        path.lineCapStyle = .round
+        path.lineJoinStyle = .round
+        (closed ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).setStroke()
+        path.stroke()
+    }
 
     // TextKit includes hidden glyphs at the start of the closing line fragment.
     func visibleStart(_ offset: Int) -> Int {

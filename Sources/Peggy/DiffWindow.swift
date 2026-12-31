@@ -154,6 +154,10 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
     func locate(_ index: Int) {
         guard !busy, result?.groups.indices.contains(index) == true else { return }
         current = index
+        if json, let change = result?.jsonChanges[index] {
+            if let range = change.left { leftView?.revealFoldedChange(range.location) }
+            if let range = change.right { rightView?.revealFoldedChange(range.location) }
+        }
         leftView?.jump(index)
         rightView?.jump(index)
     }

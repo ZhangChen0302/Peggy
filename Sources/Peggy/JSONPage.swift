@@ -95,16 +95,7 @@ private final class CodeText: NSTextView {
                     NSBezierPath(roundedRect: box, xRadius: 4, yRadius: 4).fill()
                     label.draw(at: CGPoint(x: box.minX + 6, y: box.midY - size.height / 2), withAttributes: attrs)
                 }
-                let path = NSBezierPath()
-                let x: CGFloat = 48, y = row.midY
-                path.move(to: CGPoint(x: x - (closed ? 2 : 3.5), y: y - (closed ? 3.5 : 2)))
-                path.line(to: CGPoint(x: x + (closed ? 2 : 0), y: y + (closed ? 0 : 2)))
-                path.line(to: CGPoint(x: x + (closed ? -2 : 3.5), y: y + (closed ? 3.5 : -2)))
-                path.lineWidth = 1.6
-                path.lineCapStyle = .round
-                path.lineJoinStyle = .round
-                (closed ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).setStroke()
-                path.stroke()
+                FoldLayout.drawChevron(closed: closed, x: 48, y: row.midY)
             }
             let label = String(index) as NSString
             let style: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: active ? NSColor.labelColor : NSColor.secondaryLabelColor]
