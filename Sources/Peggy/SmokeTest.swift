@@ -422,11 +422,30 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/diff-view.png"))
         check(hooks.dropText(["third"], on: .diff) && model.pending == "third" && model.right == new, "protect both sides on drop")
         model.pending = nil
-        model.edit()
-        model.compare()
-        model.edit()
+        await wait(150)
+        guard let left = model.leftView, let right = model.rightView else { exit(2) }
+        check(left.string == old && right.string == new, "alignment leaves source buffers intact")
+        window.makeFirstResponder(right)
+        right.setSelectedRange(NSRange(location: 0, length: 0))
+        right.insertText("测试", replacementRange: right.selectedRange())
+        right.insertText("🌍", replacementRange: right.selectedRange())
+        let caret = right.selectedRange()
+        await wait(400)
+        check(model.result?.revised.first == "测试🌍server:" && model.rightView === right &&
+              right.selectedRange() == caret && window.firstResponder === right, "latest edit wins and keeps caret")
+        right.undoManager?.undo()
+        if right.string != new { right.undoManager?.undo() }
+        await wait(350)
+        check(model.right == new && model.result?.modified == 3, "undo restores live comparison")
+        let lines = (0..<160).map { "row \($0)" }.joined(separator: "\n")
+        model.left = lines
+        model.right = lines
+        await wait(400)
+        left.enclosingScrollView?.contentView.scroll(to: CGPoint(x: 0, y: 520))
         await wait(100)
-        check(model.result == nil && !model.busy, "cancel outdated result")
+        check(abs(right.visibleRect.minY - 520) < 1, "editor scrolling stays aligned")
+        model.left = old
+        model.right = new
         window.close()
         hooks.launch(.diff)
         check(model.left == old && model.right == new && model.panel !== window, "reopen keeps session")
@@ -435,8 +454,7 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         model.left = #"{"service":"Peggy","server":{"debug":true,"port":8080},"items":[{"price":25}],"legacy":null}"#
         model.right = #"{"items":[{"price":30}],"server":{"port":8090,"debug":true},"service":"PEGGY","cache":true}"#
         model.json = true
-        model.compare()
-        await wait(300)
+        await wait(550)
         check(model.result?.modified == 3, "JSON aligned by path")
         model.ignoreCase = true
         model.onlyChanges = true
@@ -450,19 +468,15 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         model.json = false
         await wait(250)
         check(model.result?.original == [model.left], "switch back preserves raw input")
-        model.edit()
         model.right = "{"
         model.json = true
-        model.compare()
         await wait(250)
         check(model.message.contains("新版") && model.result == nil && model.right == "{", "invalid JSON identifies side")
         model.right = #"{"id":1,"id":3}"#
-        model.compare()
         await wait(250)
         check(model.message.contains("新版含有重复字段名") && model.result == nil, "duplicate keys never display equal")
         model.left = #"{"price":1.0000000000000001}"#
         model.right = #"{"price":1.0}"#
-        model.compare()
         await wait(250)
         check(model.result?.modified == 1 && model.message.isEmpty, "exact numeric comparison after duplicate warning")
         hooks.setEnabled(.diff, false)

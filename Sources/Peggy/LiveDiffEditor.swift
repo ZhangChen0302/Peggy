@@ -1,0 +1,222 @@
+import SwiftUI
+import PeggyCore
+
+/// Each pane owns a real, unmodified text buffer. Alignment and differences
+/// are drawn by TextKit and never become characters or undo operations.
+@MainActor
+final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
+    private let history = UndoManager()
+    override var undoManager: UndoManager? { history }
+    weak var model: DiffWindow?
+    let original: Bool
+    private let lineHeight: CGFloat = 22
+    private var starts = [0]
+    private var gaps: [Int: CGFloat] = [:]
+    private var marks = Set<Int>()
+    private var targets: [Int] = []
+    private var color: NSColor { original ? .systemRed : .systemGreen }
+    private var shownRevision = -1
+    private var syncing = false
+    private let style = NSMutableParagraphStyle()
+
+    init(model: DiffWindow, original: Bool) {
+        self.model = model
+        self.original = original
+        let storage = NSTextStorage()
+        let layout = NSLayoutManager()
+        let container = NSTextContainer()
+        storage.addLayoutManager(layout)
+        layout.addTextContainer(container)
+        super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 180), textContainer: container)
+        isRichText = false
+        allowsUndo = true
+        isAutomaticQuoteSubstitutionEnabled = false
+        isAutomaticDashSubstitutionEnabled = false
+        isAutomaticTextReplacementEnabled = false
+        isAutomaticSpellingCorrectionEnabled = false
+        isContinuousSpellCheckingEnabled = false
+        isHorizontallyResizable = true
+        isVerticallyResizable = true
+        maxSize = CGSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
+        textContainer?.widthTracksTextView = false
+        textContainer?.containerSize = maxSize
+        textContainerInset = NSSize(width: 52, height: 10)
+        style.minimumLineHeight = lineHeight
+        style.maximumLineHeight = lineHeight
+        defaultParagraphStyle = style
+        font = .monospacedSystemFont(ofSize: 13, weight: .regular)
+        textColor = .textColor
+        layoutManager?.delegate = self
+        setAccessibilityLabel(original ? "原文" : "新版")
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    deinit { NotificationCenter.default.removeObserver(self) }
+
+    func observeScroll(_ clip: NSClipView) {
+        clip.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: clip)
+    }
+
+    @objc private func scrolled() {
+        guard !syncing, let model, !model.json, let scroll = enclosingScrollView,
+              let other = original ? model.rightView : model.leftView,
+              let peer = other.enclosingScrollView else { return }
+        let y = scroll.contentView.bounds.minY
+        guard abs(peer.contentView.bounds.minY - y) > 0.5 else { return }
+        other.syncing = true
+        peer.contentView.scroll(to: CGPoint(x: peer.contentView.bounds.minX, y: y))
+        peer.reflectScrolledClipView(peer.contentView)
+        other.syncing = false
+    }
+
+    func update(_ model: DiffWindow) {
+        guard !hasMarkedText() else { return }
+        let input = original ? model.left : model.right
+        if !string.utf8.elementsEqual(input.utf8) {
+            string = input
+            history.removeAllActions()
+            setSelectedRange(NSRange(location: 0, length: 0))
+            scrollToBeginningOfDocument(nil)
+            shownRevision = -1
+        }
+        guard shownRevision != model.revision else { return }
+        shownRevision = model.revision
+        decorate(model.json || model.busy ? nil : model.result)
+    }
+
+    override func didChangeText() {
+        super.didChangeText()
+        guard let model, !hasMarkedText() else { return }
+        if original { model.left = string } else { model.right = string }
+    }
+
+    private func decorate(_ diff: TextDiff?) {
+        guard let layout = layoutManager else { return }
+        let hadGaps = !gaps.isEmpty
+        gaps.removeAll(keepingCapacity: true)
+        marks.removeAll(keepingCapacity: true)
+        targets.removeAll(keepingCapacity: true)
+        let ns = string as NSString
+        let all = NSRange(location: 0, length: ns.length)
+        layout.removeTemporaryAttribute(.backgroundColor, forCharacterRange: all)
+        starts = [0]
+        while let last = starts.last, last < ns.length && starts.count <= 10000 {
+            let next = NSMaxRange(ns.lineRange(for: NSRange(location: last, length: 0)))
+            guard next > last else { break }
+            starts.append(next)
+        }
+        if let diff {
+            let lines = original ? diff.original : diff.revised
+            var missing = 0
+            var nextLine = 0
+            var group = 0
+            for row in diff.rows {
+                let index = original ? row.left : row.right
+                if group < diff.groups.count && row.id == diff.groups[group] {
+                    targets.append(nextLine)
+                    group += 1
+                }
+                guard let index else { missing += 1; continue }
+                nextLine = index + 1
+                guard starts.indices.contains(index) else { continue }
+                let start = starts[index]
+                if missing > 0 { gaps[start] = CGFloat(missing) * lineHeight; missing = 0 }
+                guard row.changed else { continue }
+                let offsets = original ? row.removed : row.inserted
+                marks.insert(start)
+                guard !offsets.isEmpty else { continue }
+                var pos = start, begin: Int?
+                func flush() {
+                    if let from = begin, from < pos, pos <= ns.length {
+                        layout.addTemporaryAttribute(.backgroundColor, value: color.withAlphaComponent(0.28),
+                                                     forCharacterRange: NSRange(location: from, length: pos - from))
+                    }
+                    begin = nil
+                }
+                for (offset, ch) in lines[index].enumerated() {
+                    if offsets.contains(offset) { if begin == nil { begin = pos } }
+                    else if begin != nil { flush() }
+                    pos += ch.utf16.count
+                }
+                flush()
+            }
+        }
+        if hadGaps || !gaps.isEmpty {
+            layout.invalidateLayout(forCharacterRange: all, actualCharacterRange: nil)
+        }
+        if let container = textContainer {
+            layout.ensureLayout(for: container)
+            sizeToFit()
+        }
+        needsDisplay = true
+    }
+
+    func layoutManager(_ layoutManager: NSLayoutManager, paragraphSpacingBeforeGlyphAt glyphIndex: Int,
+                       withProposedLineFragmentRect rect: NSRect) -> CGFloat {
+        gaps[layoutManager.characterIndexForGlyph(at: glyphIndex)] ?? 0
+    }
+
+    func jump(_ group: Int) {
+        guard targets.indices.contains(group), let layout = layoutManager, let scroll = enclosingScrollView else { return }
+        let index = min(targets[group], starts.count - 1)
+        let position = starts[index]
+        let top = position < (textStorage?.length ?? 0)
+            ? layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: position), effectiveRange: nil).minY
+            : bounds.height
+        scroll.contentView.scroll(to: CGPoint(x: scroll.contentView.bounds.minX, y: max(0, top - 2 * lineHeight)))
+        scroll.reflectScrolledClipView(scroll.contentView)
+    }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        guard let layout = layoutManager, let container = textContainer else { return }
+        let origin = textContainerOrigin
+        let glyphs = layout.glyphRange(forBoundingRect: visibleRect.offsetBy(dx: -origin.x, dy: -origin.y), in: container)
+        guard glyphs.length > 0 else { return }
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        var n = 0
+        layout.enumerateLineFragments(forGlyphRange: glyphs) { fragment, _, _, range, _ in
+            let pos = layout.characterIndexForGlyph(at: range.location)
+            while n < self.starts.count && self.starts[n] < pos { n += 1 }
+            guard n < self.starts.count, self.starts[n] == pos else { return }
+            let line = NSRect(x: 0, y: origin.y + fragment.minY, width: self.bounds.width, height: fragment.height)
+            let changed = self.marks.contains(pos)
+            if changed {
+                self.color.withAlphaComponent(0.11).setFill()
+                line.fill()
+            }
+            let label = "\(n + 1)  " + (changed ? (self.original ? "−" : "+") : " ")
+            let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: changed ? self.color : NSColor.secondaryLabelColor]
+            let size = label.size(withAttributes: attrs)
+            label.draw(at: CGPoint(x: 48 - size.width, y: line.midY - size.height / 2), withAttributes: attrs)
+        }
+    }
+}
+
+struct LiveDiffEditor: NSViewRepresentable {
+    @ObservedObject var model: DiffWindow
+    let original: Bool
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSScrollView, context: Context) -> CGSize? {
+        CGSize(width: proposal.width ?? 300, height: proposal.height ?? 180)
+    }
+
+    func makeNSView(context: Context) -> NSScrollView {
+        let scroll = NSScrollView()
+        scroll.hasVerticalScroller = true
+        scroll.hasHorizontalScroller = true
+        scroll.autohidesScrollers = true
+        let editor = DiffTextView(model: model, original: original)
+        scroll.documentView = editor
+        editor.observeScroll(scroll.contentView)
+        if original { model.leftView = editor } else { model.rightView = editor }
+        if model.left.isEmpty == original {
+            DispatchQueue.main.async { [weak editor] in editor?.window?.makeFirstResponder(editor) }
+        }
+        return scroll
+    }
+
+    func updateNSView(_ scroll: NSScrollView, context: Context) {
+        (scroll.documentView as? DiffTextView)?.update(model)
+    }
+}

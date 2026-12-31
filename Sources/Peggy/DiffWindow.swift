@@ -3,27 +3,34 @@ import PeggyCore
 
 @MainActor
 final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
-    @Published var left = ""
-    @Published var right = ""
+    @Published var left = "" { didSet { refresh() } }
+    @Published var right = "" { didSet { refresh() } }
     @Published var trim = false { didSet { refresh() } }
-    @Published var json = false { didSet { refresh() } }
+    @Published var json = false { didSet { resetComparison(); refresh() } }
     @Published var ignoreCase = false { didSet { refresh() } }
     @Published var onlyChanges = false
 
+    weak var leftView: DiffTextView?
+    weak var rightView: DiffTextView?
+    private(set) var revision = 0
     private func refresh() {
-        if busy || result != nil { compare() }
+        guard panel != nil else { return }
+        scheduleComparison()
     }
     @Published var result: TextDiff?
-    @Published var message = "" {
-        didSet {
-            dismissal?.cancel()
-            guard !message.isEmpty else { return }
-            dismissal = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(3))
-                if !Task.isCancelled { self?.message = "" }
-            }
+    @Published private var notice = ""
+    @Published private var errorMessage = ""
+    var message: String { notice.isEmpty ? errorMessage : notice }
+
+    func notify(_ text: String) {
+        dismissal?.cancel()
+        notice = text
+        dismissal = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            self?.notice = ""
         }
     }
+
     private var dismissal: Task<Void, Never>?
     @Published var current = 0
     @Published var busy = false
@@ -48,6 +55,7 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
             win.prepareTool(.diff)
             win.delegate = self
             panel = win
+            refresh()
         }
         panel?.recallPeggyWindow()
         guard let text, !text.isEmpty else { return }
@@ -57,43 +65,54 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
     }
 
     func receive(_ text: String, original: Bool) {
-        edit()
         if original { left = text } else { right = text }
-        if !left.isEmpty && !right.isEmpty { compare() }
     }
 
-    func edit() {
+    private func resetComparison() {
         job?.cancel()
         job = nil
+        revision &+= 1
         result = nil
-        message = ""
+        errorMessage = ""
+        notice = ""
         busy = false
         current = 0
     }
 
-    func compare() {
-        edit()
+    private func scheduleComparison() {
+        guard !left.isEmpty || !right.isEmpty, !json || (!left.isEmpty && !right.isEmpty) else {
+            resetComparison()
+            return
+        }
+        // Retain the previous alignment while the user is typing.
+        job?.cancel()
+        errorMessage = ""
+        notice = ""
         busy = true
         let a = left, b = right, trim = trim, json = json, ignoreCase = ignoreCase
         job = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(105)) } catch { return }
             let work = Task.detached(priority: .userInitiated) { try TextDiff(a, b, trim: trim, ignoreCase: ignoreCase, json: json) }
             let output = await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
             guard let self, !Task.isCancelled else { return }
+            self.revision &+= 1
             self.busy = false
+            self.current = 0
+            if case .failure = output { self.result = nil }
             switch output {
             case .success(let diff): self.result = diff
             case .failure(TextDiff.Failure.duplicateKey(let original)):
-                self.message = (original ? "原文" : "新版") + "含有重复字段名，请先消除重复或切换到文本对比"
+                self.errorMessage = (original ? "原文" : "新版") + "含有重复字段名，请先消除重复或切换到文本对比"
             case .failure(TextDiff.Failure.invalidJSON(let original)):
-                self.message = (original ? "原文" : "新版") + "不是有效的 JSON，请检查后重试"
-            case .failure: self.message = "文本或差异范围过大，请分段对比"
+                self.errorMessage = (original ? "原文" : "新版") + "不是有效的 JSON，请检查后重试"
+            case .failure: self.errorMessage = "文本或差异范围过大，请分段对比"
             }
         }
     }
 
     func windowWillClose(_ notification: Notification) {
         pending = nil
-        edit()
+        resetComparison()
         panel?.contentView = nil
         panel = nil
     }
@@ -102,7 +121,6 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
 private struct DiffView: View {
     @ObservedObject var model: DiffWindow
     @State private var clear = false
-    @FocusState private var focus: Bool?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -119,22 +137,12 @@ private struct DiffView: View {
                 Toggle("仅显示差异", isOn: $model.onlyChanges)
                 Spacer(minLength: 0)
                 Button {
-                    let compare = model.result != nil
-                    model.edit()
                     let old = model.left
                     model.left = model.right
                     model.right = old
-                    if compare { model.compare() }
                 } label: { Image(systemName: "arrow.left.arrow.right").frame(width: 28, height: 28) }
                     .buttonStyle(PeggyButtonStyle()).actionHint("交换原文和新版").accessibilityLabel("交换原文和新版")
                 EditorAction(symbol: "eraser", title: "清空两侧", iconOnly: true) { clear = true }.disabled(model.left.isEmpty && model.right.isEmpty)
-                if model.busy { ProgressView().controlSize(.small) }
-                if model.result != nil || model.busy {
-                    EditorAction(symbol: "pencil", title: "返回编辑", primary: true) { model.edit() }.keyboardShortcut(.escape, modifiers: [])
-                } else {
-                    EditorAction(symbol: "rectangle.split.2x1", title: "开始对比", primary: true) { model.compare() }.keyboardShortcut(.return, modifiers: .command)
-                        .disabled(model.left.isEmpty && model.right.isEmpty)
-                }
             }.editorToolbar()
             Divider()
             HStack(spacing: 0) {
@@ -143,21 +151,29 @@ private struct DiffView: View {
                 heading(false)
             }.frame(height: 40).background(Color(nsColor: .textBackgroundColor))
             Divider()
-            if let diff = model.result {
-                DiffRows(diff: diff, current: $model.current, notice: model.message, filtered: model.onlyChanges, json: model.json)
-            } else {
+            VSplitView {
                 HStack(spacing: 0) {
                     editor(true)
                     Divider()
                     editor(false)
-                }.disabled(model.busy)
+                }.frame(minHeight: 92)
+                if model.json || model.onlyChanges {
+                    if let diff = model.result {
+                        DiffRows(diff: diff, current: $model.current, notice: model.message, filtered: model.onlyChanges, json: model.json)
+                            .frame(minHeight: 86)
+                    } else {
+                        Text(model.busy ? "正在对比…" : model.message.isEmpty ? "在两侧输入内容后自动对比" : model.message)
+                            .foregroundStyle(.secondary).frame(maxWidth: .infinity, minHeight: 86)
+                    }
+                }
+            }
+            if !model.json && !model.onlyChanges {
                 Divider()
-                Text(model.message.isEmpty ? (model.json ? "⌘↩ 对比字段路径   ·   忽略对象键顺序，数组按下标比较" : "⌘↩ 开始对比    ·    ⌘G 下一处差异") : model.message)
-                    .editorFooter()
+                DiffFooter(model: model)
             }
         }.background(Color(nsColor: .windowBackgroundColor)).tint(Color.peggyAccent)
         .alert("清空两边的文本？", isPresented: $clear) {
-            Button("清空", role: .destructive) { model.edit(); model.left = ""; model.right = "" }
+            Button("清空", role: .destructive) { model.left = ""; model.right = "" }
             Button("取消", role: .cancel) {}
         }
         .confirmationDialog("两边已有内容，替换哪一侧？", isPresented: Binding(
@@ -180,31 +196,54 @@ private struct DiffView: View {
             Spacer()
             EditorAction(symbol: "doc.on.clipboard", title: "粘贴") {
                 guard let value = NSPasteboard.general.string(forType: .string), !value.isEmpty else {
-                    model.message = "剪贴板没有可用文本"
+                    model.notify("剪贴板没有可用文本")
                     return
                 }
                 model.receive(value, original: original)
-            }.disabled(model.busy)
+            }
             EditorAction(symbol: "doc.on.doc", title: "复制") {
                 let board = NSPasteboard.general
                 board.clearContents()
-                model.message = board.setString(text, forType: .string) ? "已复制" : "复制失败"
+                model.notify(board.setString(text, forType: .string) ? "已复制" : "复制失败")
             }.disabled(text.isEmpty)
         }.buttonStyle(.borderless).padding(.horizontal, 14).frame(maxWidth: .infinity)
     }
 
     private func editor(_ original: Bool) -> some View {
-        TextEditor(text: original ? $model.left : $model.right)
-            .font(.system(size: 14, design: .monospaced))
-            .autocorrectionDisabled().focused($focus, equals: original)
-            .padding(10).background(Color(nsColor: .textBackgroundColor))
+        LiveDiffEditor(model: model, original: original)
             .overlay(alignment: .topLeading) {
                 if (original ? model.left : model.right).isEmpty {
                     Text(original ? "输入或粘贴原文" : "输入或粘贴新版")
-                        .foregroundStyle(.secondary).padding(15).allowsHitTesting(false)
+                        .foregroundStyle(.secondary).padding(.leading, 57).padding(.top, 13).allowsHitTesting(false)
                 }
             }
-            .onAppear { focus = model.left.isEmpty }
+    }
+}
+
+private struct DiffFooter: View {
+    @ObservedObject var model: DiffWindow
+    private func jump(_ offset: Int) {
+        guard let diff = model.result, !diff.groups.isEmpty else { return }
+        model.current = (model.current + offset + diff.groups.count) % diff.groups.count
+        model.leftView?.jump(model.current)
+        model.rightView?.jump(model.current)
+    }
+    var body: some View {
+        HStack(spacing: 12) {
+            if !model.message.isEmpty { Text(model.message) }
+            if let diff = model.result {
+                if diff.groups.isEmpty { Label("内容一致", systemImage: "checkmark.circle") }
+                else {
+                    DiffCounts(diff: diff)
+                    Spacer()
+                    Text("第 \(model.current+1) / \(diff.groups.count) 处").monospacedDigit()
+                    Button { jump(-1) } label: { Image(systemName: "chevron.up").frame(width: 26, height: 26) }
+                        .keyboardShortcut("g", modifiers: [.command,.shift]).actionHint("上一处差异 ⇧⌘G")
+                    Button { jump(1) } label: { Image(systemName: "chevron.down").frame(width: 26, height: 26) }
+                        .keyboardShortcut("g").actionHint("下一处差异 ⌘G")
+                }
+            } else if model.message.isEmpty { Text(model.busy ? "正在对比…" : "输入或粘贴文本，自动对比") }
+        }.buttonStyle(PeggyButtonStyle()).editorFooter()
     }
 }
 
@@ -213,12 +252,6 @@ private struct DiffRows: View {
     @Binding var current: Int
     let notice: String
     let filtered, json: Bool
-
-    private func count(_ label: String, _ value: Int, _ color: Color) -> some View {
-        Text("\(label) \(value)").font(.system(size: 12, weight: .medium)).monospacedDigit()
-            .foregroundStyle(color).padding(.horizontal, 8).frame(height: 22)
-            .background(color.opacity(0.09), in: Capsule())
-    }
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -253,9 +286,7 @@ private struct DiffRows: View {
                     if !notice.isEmpty { Text(notice).font(.caption).foregroundStyle(.secondary) }
                     if diff.groups.isEmpty { Text("未发现差异") }
                     else {
-                        count("新增", diff.added, .paired(0x16704C, 0x6DE0A4))
-                        count("删除", diff.deleted, .paired(0xB33236, 0xFF9196))
-                        count("修改", diff.modified, .peggyAccent)
+                        DiffCounts(diff: diff)
                         Spacer()
                         Text("第 \(current+1) / \(diff.groups.count) 处").monospacedDigit()
                         Button { jump(-1, proxy) } label: { Image(systemName: "chevron.up").frame(width: 26, height: 26) }
@@ -310,5 +341,20 @@ private struct DiffRows: View {
         }
         flush()
         return output
+    }
+}
+
+private struct DiffCounts: View {
+    let diff: TextDiff
+    private func count(_ label: String, _ value: Int, _ color: Color) -> some View {
+        Text("\(label) \(value)").font(.system(size: 12, weight: .medium)).monospacedDigit()
+            .foregroundStyle(color).padding(.horizontal, 8).frame(height: 22)
+            .background(color.opacity(0.09), in: Capsule())
+    }
+
+    var body: some View {
+        count("新增", diff.added, .paired(0x16704C, 0x6DE0A4))
+        count("删除", diff.deleted, .paired(0xB33236, 0xFF9196))
+        count("修改", diff.modified, .peggyAccent)
     }
 }
