@@ -23,6 +23,10 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
             if name == "MEM idle 60" { print("MEM process peak MB", Double(info.ledger_phys_footprint_peak) / 1e6) }
         }
     }
+    if CommandLine.arguments.contains("--fold-only") {
+        await checkJSONFolds(hooks, check)
+        exit(0)
+    }
     if CommandLine.arguments.contains("--editors-only") {
         func capture(_ window: NSWindow?, _ name: String) async {
             guard let window, let view = window.contentView else { exit(2) }

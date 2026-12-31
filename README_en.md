@@ -94,7 +94,7 @@ A normal quit removes the snapshot unless you enable automatic restoration. The 
 
 ### JSON tools (development build)
 
-Edit in one pane. Use ⌘T for a new tab. Text from clipboard history, drops or Scratchpad opens a new tab if the current one has content. Code view shows line numbers and highlights the active line. Format or minify from the toolbar. The More menu contains escaping, unescaping and indentation settings. Use ⌘Z to undo.
+Edit in one pane. Use ⌘T for a new tab. Text from clipboard history, drops or Scratchpad opens a new tab if the current one has content. Code view shows line numbers and highlights the active line. Click a line number or its chevron to fold or expand a multiline object or array. Nested folds are preserved. Copy All includes hidden content. Editing the source expands all folds. Format single-line JSON first. Format or minify from the toolbar. The More menu contains escaping, unescaping and indentation settings. Use ⌘Z to undo.
 
 Use ⌘F for case-insensitive field search or enter a path such as `$.items[0]`, `$.items[*].name`, `$..id` or `$["a.b"]`. Click a match to locate it in the tree. Copy a node’s path or JSON value from its row. This JSONPath subset supports filters and slices. Tabs survive window closure and are cleared on normal quit by default.
 

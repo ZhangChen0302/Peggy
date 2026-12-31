@@ -3,9 +3,63 @@ import PeggyCore
 
 private final class CodeText: NSTextView {
     private var starts = [0]
+    let folds = FoldLayout()
+
+    func install(_ index: JSONFolds) {
+        folds.index = index
+        window?.invalidateCursorRects(for: self)
+        needsDisplay = true
+    }
+
+    override func resetCursorRects() {
+        super.resetCursorRects()
+        guard !folds.index.rows.isEmpty, let layout = layoutManager, let container = textContainer else { return }
+        let origin = textContainerOrigin
+        let visible = layout.glyphRange(forBoundingRect: visibleRect.offsetBy(dx: -origin.x, dy: -origin.y), in: container)
+        layout.enumerateLineFragments(forGlyphRange: visible) { rect, _, _, range, _ in
+            if self.folds.index.rows[self.folds.visibleStart(layout.characterIndexForGlyph(at: range.location))] != nil {
+                self.addCursorRect(NSRect(x: 0, y: rect.minY + origin.y, width: 57, height: rect.height), cursor: .pointingHand)
+            }
+        }
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        if (p.x < 57 || !folds.collapsed.isEmpty), !hasMarkedText(), let layout = layoutManager, let container = textContainer {
+            let y = p.y - textContainerOrigin.y
+            let glyph = layout.glyphIndex(for: NSPoint(x: 0, y: y), in: container)
+            if glyph < layout.numberOfGlyphs {
+                let fragment = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+                let line = folds.visibleStart(layout.characterIndexForGlyph(at: glyph))
+                if y >= fragment.minY && y < fragment.maxY, let range = folds.index.rows[line] {
+                    if p.x >= 57 {
+                        let used = layout.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+                        guard folds.collapsed.contains(line),
+                              (7...125).contains(p.x - textContainerOrigin.x - used.maxX) else {
+                            super.mouseDown(with: event)
+                            return
+                        }
+                    }
+                    if !folds.collapsed.insert(line).inserted { folds.collapsed.remove(line) }
+                    else if range.contains(selectedRange().location) {
+                        setSelectedRange(NSRange(location: line, length: 0))
+                    }
+                    folds.update(layout)
+                    layout.ensureLayout(for: container)
+                    sizeToFit()
+                    window?.invalidateCursorRects(for: self)
+                    needsDisplay = true
+                    return
+                }
+            }
+        }
+        super.mouseDown(with: event)
+    }
 
     override func didChangeText() {
         starts = [0]
+        if !folds.collapsed.isEmpty, let layout = layoutManager { folds.update(layout, reset: true) }
+        folds.index = JSONFolds("")
         super.didChangeText()
         needsDisplay = true
     }
@@ -26,10 +80,36 @@ private final class CodeText: NSTextView {
                 NSRect(x: 0, y: row.minY, width: bounds.width, height: row.height).fill()
             }
             guard let index else { return }
+            let key = starts[index - 1]
+            if folds.index.rows[key] != nil {
+                let closed = folds.collapsed.contains(key)
+                if closed, let count = folds.index.counts[key] {
+                    let glyph = layout.glyphIndexForCharacter(at: key)
+                    let used = layout.lineFragmentUsedRect(forGlyphAt: glyph, effectiveRange: nil)
+                    let label = "···  已折叠 \(count) 行" as NSString
+                    let attrs: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: NSColor.controlAccentColor]
+                    let size = label.size(withAttributes: attrs)
+                    let box = NSRect(x: used.maxX + origin.x + 7, y: used.midY + origin.y - 8,
+                                     width: size.width + 12, height: 16)
+                    NSColor.controlAccentColor.withAlphaComponent(0.11).setFill()
+                    NSBezierPath(roundedRect: box, xRadius: 4, yRadius: 4).fill()
+                    label.draw(at: CGPoint(x: box.minX + 6, y: box.midY - size.height / 2), withAttributes: attrs)
+                }
+                let path = NSBezierPath()
+                let x: CGFloat = 48, y = row.midY
+                path.move(to: CGPoint(x: x - (closed ? 2 : 3.5), y: y - (closed ? 3.5 : 2)))
+                path.line(to: CGPoint(x: x + (closed ? 2 : 0), y: y + (closed ? 0 : 2)))
+                path.line(to: CGPoint(x: x + (closed ? -2 : 3.5), y: y + (closed ? 3.5 : -2)))
+                path.lineWidth = 1.6
+                path.lineCapStyle = .round
+                path.lineJoinStyle = .round
+                (closed ? NSColor.controlAccentColor : NSColor.secondaryLabelColor).setStroke()
+                path.stroke()
+            }
             let label = String(index) as NSString
             let style: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: active ? NSColor.labelColor : NSColor.secondaryLabelColor]
             let size = label.size(withAttributes: style)
-            label.draw(at: CGPoint(x: 46 - size.width, y: row.midY - size.height / 2), withAttributes: style)
+            label.draw(at: CGPoint(x: 36 - size.width, y: row.midY - size.height / 2), withAttributes: style)
         }
         // Cache logical line boundaries lazily. Wrapped fragments share one line number.
         if glyphs.length > 0 {
@@ -46,9 +126,10 @@ private final class CodeText: NSTextView {
                 if starts[mid] < first { low = mid + 1 } else { high = mid }
             }
             layout.enumerateLineFragments(forGlyphRange: glyphs) { fragment, _, _, range, _ in
-                let start = layout.characterIndexForGlyph(at: range.location)
+                let start = self.folds.visibleStart(layout.characterIndexForGlyph(at: range.location))
                 let end = NSMaxRange(layout.characterRange(forGlyphRange: range, actualGlyphRange: nil))
                 let active = caret >= start && (caret < end || (caret == end && end == text.length && layout.extraLineFragmentRect.isEmpty))
+                while low < self.starts.count && self.starts[low] < start { low += 1 }
                 guard low < self.starts.count, start == self.starts[low] else {
                     if active { number(nil, at: fragment, active: true) }
                     return
@@ -119,6 +200,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
         editor.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
         editor.textContainerInset = NSSize(width: 54, height: 14)
         editor.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
+        editor.layoutManager?.delegate = (editor as? CodeText)?.folds
         editor.delegate = self
         scroll.documentView = editor
     }
@@ -198,11 +280,11 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
             do {
                 if operation == nil { try await Task.sleep(for: .milliseconds(140)) }
                 try Task.checkCancellation()
-                let task = Task.detached(priority: .userInitiated) { () -> (String?, JSONTree?) in
-                    if let operation { return (try operation.apply(input, indent: indent, quotes: quotes), nil) }
-                    return (nil, try JSONTree(input))
+                let task = Task.detached(priority: .userInitiated) { () -> (String?, JSONTree?, JSONFolds) in
+                    if let operation { return (try operation.apply(input, indent: indent, quotes: quotes), nil, JSONFolds("")) }
+                    return (nil, try JSONTree(input), JSONFolds(input))
                 }
-                let (output, tree) = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
+                let (output, tree, folds) = try await withTaskCancellationHandler { try await task.value } onCancel: { task.cancel() }
                 guard let self, !Task.isCancelled, !editor.hasMarkedText(), source == input else { return }
                 busy = false
                 if let output {
@@ -210,6 +292,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
                     if output == input { refresh() } else { replace(output) }
 
                 } else {
+                    (editor as? CodeText)?.install(folds)
                     self.tree = tree
                     highlight()
                     search()
@@ -280,6 +363,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
     }
 
     private func syncNode(_ updated: JSONTree, undoing: Bool) {
+        (editor as? CodeText)?.install(JSONFolds(source))
         tree = updated
         map?.update(updated, undoing: undoing)
         notice = undoing ? "已撤销编辑" : "已更新"
