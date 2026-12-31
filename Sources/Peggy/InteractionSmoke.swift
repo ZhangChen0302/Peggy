@@ -75,3 +75,42 @@ func checkInteractions(_ drawers: [Drawer], _ hooks: Hooks, _ check: (Bool, Stri
     await wait(450)
     pad.close()
 }
+
+@MainActor
+func checkHints(_ check: (Bool, String) -> Void) async {
+    let screen = NSScreen.main!.visibleFrame.insetBy(dx: 4, dy: 4)
+    let small = CGRect(x: -310, y: -80, width: 298, height: 420)
+    let cases = [
+        ("search", "查找字段或 JSONPath ⌘F"),
+        ("map", "上一个匹配项 ⇧⌘G"),
+        ("path", "/Users/demo/Documents/" + String(repeating: "项目资料📁/", count: 8) + "验收报告.pdf"),
+        ("long", String(repeating: "PeggyText", count: 16) + " ⌃⌥S"),
+        ("lines", "拖动窗口，双击恢复自动大小\n按 Esc 关闭")
+    ]
+    for (name, text) in cases {
+        let narrow = HintBubble(text: text, area: small)
+        for x in [small.minX, small.maxX] {
+            for y in [small.minY, small.maxY] {
+                check(small.contains(narrow.placement(at: CGPoint(x: x, y: y))), "hint fits at edge " + name)
+            }
+        }
+        let bubble = HintBubble(text: text, area: screen)
+        let panel = bubble.makePanel(at: CGPoint(x: screen.midX, y: screen.midY), above: .normal)
+        panel.appearance = NSAppearance(named: name == "path" ? .aqua : .darkAqua)
+        panel.orderFrontRegardless()
+        try? await Task.sleep(for: .milliseconds(100))
+        panel.display()
+        let label = bubble.label
+        let layout = label.layoutManager!, container = label.textContainer!
+        layout.ensureLayout(for: container)
+        let chars = layout.characterRange(forGlyphRange: layout.glyphRange(for: container), actualGlyphRange: nil)
+        check(chars.length == text.utf16.count && label.bounds.contains(layout.usedRect(for: container))
+              && bubble.bounds.contains(label.frame), "full label " + name)
+        check((bubble.bounds.height > 28) == (name != "search" && name != "map"), "hint wrapping " + name)
+        check(panel.ignoresMouseEvents && !panel.isKeyWindow, "noninteractive " + name)
+        let rep = bubble.bitmapImageRepForCachingDisplay(in: bubble.bounds)!
+        bubble.cacheDisplay(in: bubble.bounds, to: rep)
+        try! rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/hint-\(name).png"))
+        panel.orderOut(nil)
+    }
+}

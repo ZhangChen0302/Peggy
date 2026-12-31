@@ -36,30 +36,8 @@ final class HoverHint {
                   let screen = NSScreen.screens.first(where: { $0.frame.contains(point) }) ?? window.screen,
                   view.visibleRect.contains(view.convert(window.convertPoint(fromScreen: point), from: nil))
             else { dismiss(); return }
-            let label = NSTextField(labelWithString: text)
-            label.font = .systemFont(ofSize: 12)
-            label.lineBreakMode = .byTruncatingTail
-            let width = min(370, ceil(label.intrinsicContentSize.width) + 18)
-            let area = screen.visibleFrame.insetBy(dx: 4, dy: 4)
-            let x = max(area.minX, min(point.x + 8, area.maxX - width))
-            let y = point.y - 46 < area.minY ? point.y + 16 : point.y - 46
-            let box = NSRect(x: x, y: y, width: width, height: 26)
-            let tip = NSPanel(contentRect: box, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            tip.isOpaque = false
-            tip.backgroundColor = .clear
-            tip.ignoresMouseEvents = true
-            tip.hidesOnDeactivate = false
-            tip.animationBehavior = .none
-            tip.level = .init(rawValue: window.level.rawValue + 1)
-            let body = NSVisualEffectView(frame: NSRect(origin: .zero, size: box.size))
-            body.material = .toolTip
-            body.state = .active
-            body.wantsLayer = true
-            body.layer?.cornerRadius = 7
-            body.layer?.masksToBounds = true
-            label.frame = NSRect(x: 9, y: 5, width: width - 18, height: 16)
-            body.addSubview(label)
-            tip.contentView = body
+            let body = HintBubble(text: text, area: screen.visibleFrame.insetBy(dx: 4, dy: 4))
+            let tip = body.makePanel(at: point, above: window.level)
             window.addChildWindow(tip, ordered: .above)
             panel = tip
             tip.orderFrontRegardless()
@@ -83,6 +61,77 @@ final class HoverHint {
         if let panel { panel.parent?.removeChildWindow(panel); panel.orderOut(nil); self.panel = nil }
         if owner != nil && NSCursor.current == .pointingHand { NSCursor.arrow.set() }
         owner = nil
+    }
+}
+
+/// Use the same text container for measuring and drawing, including fallback
+/// fonts for key symbols and unbroken file paths.
+final class HintBubble: NSVisualEffectView {
+    private let area: CGRect
+    let label = NSTextView(frame: .zero)
+
+    init(text: String, area: CGRect) {
+        self.area = area
+        super.init(frame: .zero)
+        material = .toolTip
+        state = .active
+        wantsLayer = true
+        layer?.cornerRadius = 7
+        layer?.masksToBounds = true
+
+        label.isEditable = false
+        label.isSelectable = false
+        label.drawsBackground = false
+        label.isVerticallyResizable = false
+        label.textContainerInset = .zero
+        let container = label.textContainer!
+        let layout = label.layoutManager!
+        container.widthTracksTextView = false
+        container.heightTracksTextView = false
+        container.lineFragmentPadding = 0
+        container.lineBreakMode = .byWordWrapping
+        label.textStorage?.setAttributedString(NSAttributedString(string: text, attributes: [
+            .font: NSFont.systemFont(ofSize: 12), .foregroundColor: NSColor.labelColor
+        ]))
+        let available = max(1, floor(area.width) - 20)
+        func measure(_ width: CGFloat) -> CGSize {
+            container.containerSize = CGSize(width: width, height: .greatestFiniteMagnitude)
+            layout.ensureLayout(for: container)
+            return layout.usedRect(for: container).size
+        }
+        var limit = min(350, available)
+        var used = measure(limit)
+        if used.height + 10 > area.height && limit < available {
+            limit = available
+            used = measure(limit)
+        }
+        let width = min(limit, ceil(used.width) + 2)
+        let height = max(16, ceil(used.height))
+        frame.size = CGSize(width: width + 20, height: min(height + 10, area.height))
+        label.frame = CGRect(x: 10, y: 5, width: width, height: height)
+        addSubview(label)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    func makePanel(at point: CGPoint, above level: NSWindow.Level) -> NSPanel {
+        let box = placement(at: point)
+        let tip = NSPanel(contentRect: box, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        tip.isOpaque = false
+        tip.backgroundColor = .clear
+        tip.ignoresMouseEvents = true
+        tip.hidesOnDeactivate = false
+        tip.animationBehavior = .none
+        tip.level = .init(rawValue: level.rawValue + 1)
+        tip.contentView = self
+        return tip
+    }
+
+    func placement(at point: CGPoint) -> CGRect {
+        let x = min(max(area.minX, point.x + 8), area.maxX - frame.width)
+        let below = point.y - 20 - frame.height
+        let y = below >= area.minY ? below : min(point.y + 16, area.maxY - frame.height)
+        return CGRect(origin: CGPoint(x: x, y: max(area.minY, y)), size: frame.size)
     }
 }
 
