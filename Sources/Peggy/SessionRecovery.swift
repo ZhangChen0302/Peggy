@@ -66,6 +66,8 @@ final class SessionRecovery: ObservableObject {
     @Published private(set) var enabled: Bool
     @Published var keep: Bool { didSet { defaults.set(keep, forKey: "session.keep") } }
     @Published private(set) var error = ""
+    @Published private(set) var saving = false
+    private var revision = 0
     @Published private(set) var damaged = false
 
     init(hooks: Hooks) {
@@ -78,6 +80,7 @@ final class SessionRecovery: ObservableObject {
 
     func watch(_ model: Scratchpad) -> Scratchpad {
         pad = model
+        model.recovery = self
         model.$pages.dropFirst().sink { [weak self] _ in self?.changed() }.store(in: &subscriptions)
         model.$current.dropFirst().sink { [weak self] _ in self?.changed() }.store(in: &subscriptions)
         model.draftChanged = { [weak self] in self?.changed() }
@@ -211,6 +214,8 @@ final class SessionRecovery: ObservableObject {
             keep = false
             damaged = false
         }
+        revision &+= 1
+        saving = false
         enabled = value
         defaults.set(value, forKey: "session.enabled")
         active = value && !damaged
@@ -242,7 +247,10 @@ final class SessionRecovery: ObservableObject {
     }
 
     private func changed() {
-        guard active, pending == nil else { return }
+        guard active else { return }
+        revision &+= 1
+        guard pending == nil else { return }
+        saving = true
         // Throttle instead of waiting indefinitely for typing to stop.
         pending = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(600)) } catch { return }
@@ -253,10 +261,11 @@ final class SessionRecovery: ObservableObject {
     }
 
     private func save(_ state: EditingSession) {
-        io.async { [weak self, file] in
+        io.async { [weak self, file, revision] in
             let success = (try? file.write(state)) != nil
             DispatchQueue.main.async { [weak self] in
-                guard let self, self.active else { return }
+                guard let self, self.active, revision == self.revision else { return }
+                self.saving = false
                 self.error = success ? "" : "自动保存失败，请检查磁盘空间和权限。"
             }
         }

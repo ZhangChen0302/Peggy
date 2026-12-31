@@ -90,3 +90,35 @@ struct PeggyButtonStyle: ButtonStyle {
         }
     }
 }
+
+extension View {
+    func editorToolbar() -> some View {
+        font(.system(size: 13, weight: .medium))
+            .padding(.horizontal, 14).frame(height: 46)
+            .background(Color.paired(0xFAF9F7, 0x29292C))
+    }
+
+    func editorFooter() -> some View {
+        font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            .padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: 34)
+            .background(Color.paired(0xFAF9F7, 0x29292C))
+    }
+}
+
+struct EditorAction: View {
+    let symbol: String
+    let title: String
+    var primary = false
+    var iconOnly = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Image(systemName: symbol)
+                if !iconOnly { Text(title).lineLimit(1) }
+            }.padding(.horizontal, primary ? 11 : 7).frame(height: 28)
+        }.buttonStyle(PeggyButtonStyle(kind: primary ? .primary : .icon))
+            .accessibilityLabel(title).actionHint(title)
+    }
+}

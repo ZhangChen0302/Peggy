@@ -94,7 +94,7 @@ A normal quit removes the snapshot unless you enable automatic restoration. The 
 
 ### JSON tools (development build)
 
-Edit in one pane. Use ⌘T for a new tab. Text from clipboard history, drops or Scratchpad opens a new tab if the current one has content. Format, minify, escape and unescape in place. Use ⌘Z to undo.
+Edit in one pane. Use ⌘T for a new tab. Text from clipboard history, drops or Scratchpad opens a new tab if the current one has content. Code view shows line numbers and highlights the active line. Format or minify from the toolbar. The More menu contains escaping, unescaping and indentation settings. Use ⌘Z to undo.
 
 Use ⌘F for case-insensitive field search or enter a path such as `$.items[0]`, `$.items[*].name`, `$..id` or `$["a.b"]`. Click a match to locate it in the tree. Copy a node’s path or JSON value from its row. This JSONPath subset supports filters and slices. Tabs survive window closure and are cleared on normal quit by default.
 
@@ -103,7 +103,7 @@ Use ⌘F for case-insensitive field search or enter a path such as `$.items[0]`,
 
 Filter active items with `$.items[?(@.price >= 10 && @.active == true)].name`. Use `$.items[1:5:2]` for indices 1 and 3, `$.items[-3:]` for the last three, or `$.items[::-1]` to reverse the array.
 
-Open the interactive mind map for the current tab. Zoom at the pointer with the wheel or a pinch, drag empty space or the root to pan, click the percentage to reset to 100%, or fit the map to the window. Drag a node to move its subtree. Press ⌘Z to undo or use Auto Layout to reset positions. Each tab remembers positions, collapsed branches, viewport, selection and undo history when returning from code, formatting or editing values. Code changes to node paths, order or container types reset the layout. Clearing the document, closing the tab or quitting Peggy discards the saved state. Use ± to toggle a branch or choose a depth for the whole map. Click a node to copy its JSONPath and use the footer to copy its JSON value. Press Esc to return.
+Switch between Code, Tree and Mind Map at the top right of the current tab. Zoom at the pointer with the wheel or a pinch, drag empty space or the root to pan, click the percentage to reset to 100%, or fit the map to the window. Drag a node to move its subtree. Press ⌘Z to undo or use Auto Layout to reset positions. Each tab remembers positions, collapsed branches, viewport, selection and undo history when returning from code, formatting or editing values. Code changes to node paths, order or container types reset the layout. Clearing the document, closing the tab or quitting Peggy discards the saved state. Use ± to toggle a branch or choose a depth for the whole map. Click a node to copy its JSONPath and use the footer to copy its JSON value. Press Esc to return.
 
 Double-click a node or choose Edit in the footer to rename a field, change a value or switch between string, number, boolean and null. Enter strings without quotes. Rename object and array fields directly and edit their children individually. Saving updates the code, tree and paths, preserves manual layout and clears the map search. Press ⌘Z to undo edits and moves in order.
 

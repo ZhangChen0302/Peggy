@@ -2,6 +2,66 @@ import SwiftUI
 import PeggyCore
 
 private final class CodeText: NSTextView {
+    private var starts = [0]
+
+    override func didChangeText() {
+        starts = [0]
+        super.didChangeText()
+        needsDisplay = true
+    }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        guard let layout = layoutManager, let container = textContainer else { return }
+        let origin = textContainerOrigin
+        let text = string as NSString
+        let caret = selectedRange().location
+        let area = visibleRect.offsetBy(dx: -origin.x, dy: -origin.y)
+        let glyphs = layout.glyphRange(forBoundingRect: area, in: container)
+        let font = NSFont.monospacedDigitSystemFont(ofSize: 11, weight: .regular)
+        func number(_ index: Int?, at fragment: CGRect, active: Bool) {
+            let row = fragment.offsetBy(dx: 0, dy: origin.y)
+            if active && window?.firstResponder === self {
+                NSColor.controlAccentColor.withAlphaComponent(0.065).setFill()
+                NSRect(x: 0, y: row.minY, width: bounds.width, height: row.height).fill()
+            }
+            guard let index else { return }
+            let label = String(index) as NSString
+            let style: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: active ? NSColor.labelColor : NSColor.secondaryLabelColor]
+            let size = label.size(withAttributes: style)
+            label.draw(at: CGPoint(x: 46 - size.width, y: row.midY - size.height / 2), withAttributes: style)
+        }
+        // Cache logical line boundaries lazily. Wrapped fragments share one line number.
+        if glyphs.length > 0 {
+            let last = layout.characterIndexForGlyph(at: NSMaxRange(glyphs) - 1)
+            while let start = starts.last, start <= last && start < text.length {
+                let end = NSMaxRange(text.lineRange(for: NSRange(location: start, length: 0)))
+                guard end > start else { break }
+                starts.append(end)
+            }
+            var low = 0, high = starts.count
+            let first = layout.characterIndexForGlyph(at: glyphs.location)
+            while low < high {
+                let mid = (low + high) / 2
+                if starts[mid] < first { low = mid + 1 } else { high = mid }
+            }
+            layout.enumerateLineFragments(forGlyphRange: glyphs) { fragment, _, _, range, _ in
+                let start = layout.characterIndexForGlyph(at: range.location)
+                let end = NSMaxRange(layout.characterRange(forGlyphRange: range, actualGlyphRange: nil))
+                let active = caret >= start && (caret < end || (caret == end && end == text.length && layout.extraLineFragmentRect.isEmpty))
+                guard low < self.starts.count, start == self.starts[low] else {
+                    if active { number(nil, at: fragment, active: true) }
+                    return
+                }
+                number(low + 1, at: fragment, active: active)
+                low += 1
+            }
+        }
+        if !layout.extraLineFragmentRect.isEmpty, starts.last == text.length {
+            number(starts.count, at: layout.extraLineFragmentRect, active: caret == text.length)
+        }
+    }
+
     override func paste(_ sender: Any?) {
         let full = selectedRange().length == (string as NSString).length
         super.paste(sender)
@@ -57,7 +117,7 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
         editor.maxSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
         editor.textContainer?.widthTracksTextView = true
         editor.textContainer?.containerSize = NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude)
-        editor.textContainerInset = NSSize(width: 12, height: 14)
+        editor.textContainerInset = NSSize(width: 54, height: 14)
         editor.font = .monospacedSystemFont(ofSize: 14, weight: .regular)
         editor.delegate = self
         scroll.documentView = editor
@@ -103,6 +163,10 @@ final class JSONPage: NSObject, ObservableObject, Identifiable, NSTextViewDelega
         editor.breakUndoCoalescing()
         editor.setSelectedRange(NSRange(location: 0, length: 0))
         editor.scrollToBeginningOfDocument(nil)
+    }
+
+    func textViewDidChangeSelection(_ notification: Notification) {
+        editor.setNeedsDisplay(editor.visibleRect)
     }
 
     func textDidChange(_ notification: Notification) {

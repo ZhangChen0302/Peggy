@@ -72,6 +72,7 @@ final class DraftPage: Identifiable {
 
 @MainActor
 final class Scratchpad: NSObject, ObservableObject, NSTextViewDelegate {
+    weak var recovery: SessionRecovery?
     var draftChanged: () -> Void = {}
     var json: (String) -> Void = { _ in }
     func sendToJSON() { json((editor.string as NSString).substring(with: range)) }
@@ -263,6 +264,24 @@ private struct DraftEditor: NSViewRepresentable {
     func updateNSView(_ view: NSScrollView, context: Context) {}
 }
 
+private struct DraftStatus: View {
+    @ObservedObject var model: SessionRecovery
+    let empty: Bool
+    var body: some View {
+        if !model.error.isEmpty {
+            Label("恢复异常", systemImage: "exclamationmark.triangle").foregroundStyle(.orange).help(model.error)
+        } else if !model.enabled {
+            Label("仅在内存中", systemImage: "memorychip")
+        } else if empty {
+            Text("⌘N 新建草稿")
+        } else if model.saving {
+            Text("正在暂存…")
+        } else {
+            Label(model.keep ? "已暂存 · 退出后保留" : "已暂存 · 正常退出清空", systemImage: "checkmark.circle")
+        }
+    }
+}
+
 private struct DraftView: View {
     @ObservedObject var pad: Scratchpad
     @State private var targeted = false
@@ -276,7 +295,7 @@ private struct DraftView: View {
                     Image(systemName: "plus").font(.body.bold()).foregroundStyle(.white)
                         .frame(width: 25, height: 25).background(Color.peggyFill.gradient, in: RoundedRectangle(cornerRadius: 8))
                 }.actionHint("新建草稿 · ⌘N")
-            }.padding(.horizontal, 16).frame(height: 54)
+            }.padding(.horizontal, 16).frame(height: 46)
             ScrollViewReader { proxy in
                 ScrollView {
                     LazyVStack(spacing: 6) {
@@ -315,10 +334,13 @@ private struct DraftView: View {
                     Text("\(page.count) 字")
                 }.font(.caption2).foregroundStyle(.secondary)
             }.lineLimit(1).padding(11)
-                .background(active ? Color.peggyAccent.opacity(0.16) : Color.clear, in: RoundedRectangle(cornerRadius: 11))
+                .background(active ? Color.peggyAccent.opacity(0.12) : Color.clear, in: RoundedRectangle(cornerRadius: 11))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PeggyButtonStyle(kind: .shortcut))
+        .overlay(alignment: .leading) {
+            if active { Capsule().fill(Color.peggyAccent).frame(width: 3, height: 34).allowsHitTesting(false) }
+        }
         .overlay(alignment: .topTrailing) {
             Menu { actions(page) } label: { Image(systemName: "ellipsis") }
                 .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().actionHint("更多操作")
@@ -344,10 +366,12 @@ private struct DraftView: View {
 
     private var paper: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 14) {
-                Button { pad.sidebar.toggle() } label: { Image(systemName: "sidebar.left") }.actionHint("切换草稿列表")
+            HStack(spacing: 5) {
+                EditorAction(symbol: "sidebar.left", title: pad.sidebar ? "专注编辑 · 隐藏列表" : "显示草稿列表", iconOnly: true) {
+                    pad.sidebar.toggle()
+                }
                 if !pad.sidebar {
-                    Button { pad.create() } label: { Image(systemName: "plus") }.actionHint("新建草稿 · ⌘N")
+                    EditorAction(symbol: "plus", title: "新建草稿 · ⌘N", iconOnly: true) { pad.create() }
                 }
                 Menu {
                     Button(pad.selected ? "对比选中文字…" : "对比全文…") { pad.sendToDiff() }
@@ -361,10 +385,13 @@ private struct DraftView: View {
                 .menuStyle(.borderlessButton).fixedSize().disabled(pad.count == 0)
                 .actionHint("有选区时只处理选区，否则处理全文")
                 Spacer()
-                Button(action: pad.save) { Image(systemName: "square.and.arrow.down") }.actionHint("另存全文为 TXT").disabled(pad.count == 0)
-                Button(action: pad.clear) { Image(systemName: "eraser") }.actionHint("清空全文，可用 ⌘Z 撤销").disabled(pad.count == 0)
-                Button(pad.selected ? "复制选中" : "复制全部") { pad.copy() }.buttonStyle(.borderedProminent).disabled(pad.count == 0)
-            }.buttonStyle(.plain).padding(.horizontal, 16).frame(height: 54)
+                EditorAction(symbol: "square.and.arrow.down", title: "另存为 TXT", iconOnly: true) { pad.save() }.disabled(pad.count == 0)
+                EditorAction(symbol: "eraser", title: "清空全文，可用 ⌘Z 撤销", iconOnly: true) { pad.clear() }.disabled(pad.count == 0)
+                Divider().frame(height: 18).padding(.horizontal, 4)
+                EditorAction(symbol: "doc.on.doc", title: pad.selected ? "复制选中" : "复制全部", primary: true) {
+                    pad.copy()
+                }.disabled(pad.count == 0)
+            }.editorToolbar()
             Divider()
             HStack {
                 Button { pad.rename(pad.current) } label: {
@@ -384,10 +411,11 @@ private struct DraftView: View {
                 }
             Divider()
             HStack {
-                Text(pad.message.isEmpty ? "关窗保留 · 可在「数据管理」设置恢复" : pad.message)
+                if !pad.message.isEmpty { Text(pad.message) }
+                else if let recovery = pad.recovery { DraftStatus(model: recovery, empty: pad.count == 0) }
                 Spacer()
                 Text("\(pad.count) 字").monospacedDigit()
-            }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 16).frame(height: 32)
+            }.editorFooter()
         }.background(Color(nsColor: .textBackgroundColor))
     }
 }

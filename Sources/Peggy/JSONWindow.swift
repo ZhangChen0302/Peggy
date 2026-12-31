@@ -105,8 +105,8 @@ private struct JSONToolView: View {
                                     }
                                     Button {
                                         if page.source.isEmpty { model.close(page) } else { model.closing = page }
-                                    } label: { Image(systemName: "xmark").font(.caption) }.actionHint("关闭标签")
-                                }.buttonStyle(.plain).padding(.horizontal, 10).frame(height: 30)
+                                    } label: { Image(systemName: "xmark").font(.caption).frame(width: 19, height: 20).contentShape(Rectangle()) }.actionHint("关闭标签")
+                                }.buttonStyle(.plain).padding(.horizontal, 8).frame(height: 30)
                                     .background(model.current === page ? Color.peggyAccent.opacity(0.15) : .clear, in: RoundedRectangle(cornerRadius: 7))
                                     .foregroundStyle(model.current === page ? Color.peggyAccent : .secondary)
                                     .id(page.id)
@@ -114,8 +114,10 @@ private struct JSONToolView: View {
                         }
                     }.onChange(of: model.current.id, initial: true) { proxy.scrollTo(model.current.id) }
                 }
-                Button { model.add() } label: { Image(systemName: "plus") }
-                    .keyboardShortcut("t").actionHint("新建标签 ⌘T")
+                EditorAction(symbol: "plus", title: "新建标签 ⌘T", iconOnly: true) { model.add() }
+                    .keyboardShortcut("t")
+                Divider().frame(height: 18).padding(.horizontal, 6)
+                JSONModePicker(page: model.current)
             }.padding(.horizontal, 12).padding(.vertical, 6)
             Divider()
             JSONDocumentView(model: model.current).id(model.current.id)
@@ -128,9 +130,30 @@ private struct JSONToolView: View {
     }
 }
 
+private struct JSONModePicker: View {
+    @ObservedObject var page: JSONPage
+    enum Mode { case code, tree, map }
+    var body: some View {
+        Picker("视图", selection: Binding<Mode>(
+            get: { page.map != nil ? .map : page.treeMode ? .tree : .code },
+            set: { mode in
+                if mode == .map { page.render() }
+                else {
+                    page.leaveMap()
+                    page.treeMode = mode == .tree
+                }
+            })) {
+            Text("代码").tag(Mode.code)
+            Text("树形").tag(Mode.tree)
+            Text("脑图").tag(Mode.map).disabled(page.tree == nil)
+        }.pickerStyle(.segmented).labelsHidden().frame(width: 184)
+    }
+}
+
 private struct JSONDocumentView: View {
     @ObservedObject var model: JSONPage
     @FocusState private var searching: Bool
+    @State private var showSearch = false
     var body: some View {
         if let session = model.map {
             JSONMapPanel(page: model, session: session).id(ObjectIdentifier(session))
@@ -141,56 +164,68 @@ private struct JSONDocumentView: View {
 
     private var document: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
-                Picker("视图", selection: $model.treeMode) {
-                    Text("代码").tag(false)
-                    Text("树形").tag(true)
-                }.pickerStyle(.segmented).labelsHidden().frame(width: 116)
-                ForEach(JSONOperation.allCases, id: \.self) { operation in
-                    Button(operation.rawValue) { model.refresh(operation) }
-                        .disabled(model.source.isEmpty)
-                }
+            HStack(spacing: 5) {
+                EditorAction(symbol: "text.alignleft", title: "格式化") { model.refresh(.format) }
+                    .disabled(model.source.isEmpty)
+                EditorAction(symbol: "arrow.right.and.line.vertical.and.arrow.left", title: "压缩") { model.refresh(.compact) }
+                    .disabled(model.source.isEmpty)
                 Menu {
+                    Button("转义") { model.refresh(.escape) }.disabled(model.source.isEmpty)
+                    Button("反转义") { model.refresh(.unescape) }.disabled(model.source.isEmpty)
+                    Divider()
                     Picker("缩进", selection: $model.indent) {
                         Text("2 空格").tag(2)
                         Text("4 空格").tag(4)
                     }
                     Toggle("转义保留外层引号", isOn: $model.quotes)
-                } label: { Image(systemName: "slider.horizontal.3") }.fixedSize().actionHint("格式选项")
+                } label: { Label("更多", systemImage: "ellipsis.circle") }
+                    .menuStyle(.borderlessButton).fixedSize().actionHint("转义、反转义和缩进选项")
                 Spacer()
-                Button { model.render() } label: { Label("交互脑图", systemImage: "network") }
-                    .disabled(model.tree == nil).actionHint("将当前文档绘制为 JSON 脑图")
-                Button("复制全文") { model.copy(model.source) }
-                    .buttonStyle(.borderedProminent).disabled(model.source.isEmpty)
-            }.padding(.horizontal, 14).frame(height: 48)
-            Divider()
-            HStack {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                TextField("搜索字段或输入 JSONPath，例如 $.items[?(@.price >= 10)] 或 $.items[:5]", text: $model.query)
-                    .textFieldStyle(.plain).focused($searching)
-                    .onChange(of: model.query) { if model.filtering { model.treeMode = true } }
-                    .onSubmit { model.treeMode = true }
-                    .onExitCommand { model.query = ""; searching = false }
-                if model.filtering {
-                    Text("\(model.matches.count) 项").foregroundStyle(.secondary)
-                    Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).actionHint("清除搜索")
-                } else if model.treeMode, let tree = model.tree {
-                    Button("全部展开") { model.collapsed = [] }
-                    Button("折叠子层") { model.collapsed = Set(tree.nodes.filter { $0.depth > 0 && !$0.children.isEmpty }.map(\.id)) }
-                }
-                Button("查找") { model.treeMode = true; searching = true }.keyboardShortcut("f")
-                Button("粘贴") {
+                Button {
+                    if searching && !model.treeMode { showSearch = false; searching = false; model.query = "" }
+                    else { showSearch = true; searching = true }
+                } label: { Image(systemName: "magnifyingglass").frame(width: 28, height: 28) }
+                    .buttonStyle(PeggyButtonStyle(selected: showSearch || model.treeMode))
+                    .keyboardShortcut("f").actionHint("查找字段或 JSONPath ⌘F")
+                EditorAction(symbol: "doc.on.clipboard", title: "粘贴并格式化，可撤销", iconOnly: true) {
                     if let s = NSPasteboard.general.string(forType: .string) {
                         model.query = ""
                         model.treeMode = false
                         model.replace(s)
                         model.refresh(.format)
                     } else { model.notice = "剪贴板没有文本" }
-                }.actionHint("替换当前文档并格式化，可撤销")
-                Button("清空") { model.replace(""); model.query = ""; model.treeMode = false }.disabled(model.source.isEmpty)
-            }.buttonStyle(.borderless).padding(.horizontal, 16).frame(height: 38)
+                }
+                EditorAction(symbol: "eraser", title: "清空全文，可撤销", iconOnly: true) {
+                    model.replace(""); model.query = ""; model.treeMode = false
+                }.disabled(model.source.isEmpty)
+                Divider().frame(height: 18).padding(.horizontal, 5)
+                EditorAction(symbol: "doc.on.doc", title: "复制全文", primary: true) { model.copy(model.source) }
+                    .disabled(model.source.isEmpty)
+            }.editorToolbar()
             Divider()
+            if showSearch || model.treeMode {
+                HStack {
+                    Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                    TextField("搜索字段、值或 JSONPath，例如 $.items[:5]", text: $model.query)
+                        .textFieldStyle(.plain).focused($searching)
+                        .onAppear { if showSearch { searching = true } }
+                        .onChange(of: model.query) { if model.filtering { model.treeMode = true } }
+                        .onSubmit { model.treeMode = true }
+                        .onExitCommand { model.query = ""; searching = false; showSearch = false }
+                    if model.filtering {
+                        Text("\(model.matches.count) 项").foregroundStyle(.secondary)
+                        Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                            .buttonStyle(.plain).actionHint("清除搜索")
+                    } else if model.treeMode, let tree = model.tree {
+                        Button("全部展开") { model.collapsed = [] }
+                        Button("折叠子层") { model.collapsed = Set(tree.nodes.filter { $0.depth > 0 && !$0.children.isEmpty }.map(\.id)) }
+                    }
+                    if !model.treeMode {
+                        Button("收起") { showSearch = false; searching = false }
+                    }
+                }.buttonStyle(.borderless).padding(.horizontal, 16).frame(height: 38)
+                Divider()
+            }
             if model.treeMode {
                 if let tree = model.tree {
                     JSONNodes(page: model, tree: tree)
@@ -202,8 +237,8 @@ private struct JSONDocumentView: View {
                 JSONEditor(page: model)
                     .overlay(alignment: .topLeading) {
                         if model.source.isEmpty {
-                            Text("粘贴或输入 JSON，点击格式化 · ⌘T 新建标签")
-                                .padding(16).foregroundStyle(.secondary).allowsHitTesting(false)
+                            Text("输入 JSON，或按 ⌘V 粘贴并格式化")
+                                .padding(.leading, 59).padding(.top, 14).foregroundStyle(.secondary).allowsHitTesting(false)
                         }
                     }
             }
@@ -214,8 +249,8 @@ private struct JSONDocumentView: View {
                 else if model.busy { Text("处理中…") }
                 else { Text("\(model.source.utf8.count) B   ·   \(model.tree?.nodes.count ?? 0) 个节点") }
                 Spacer()
-                Text("本机处理 · 恢复选项见「数据管理」")
-            }.font(.caption).foregroundStyle(.secondary).padding(.horizontal, 14).frame(height: 32)
+                Text("⌘F 查找    ⌘T 新标签")
+            }.editorFooter()
         }
     }
 }

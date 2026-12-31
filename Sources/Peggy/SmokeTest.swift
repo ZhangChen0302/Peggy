@@ -23,6 +23,49 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
             if name == "MEM idle 60" { print("MEM process peak MB", Double(info.ledger_phys_footprint_peak) / 1e6) }
         }
     }
+    if CommandLine.arguments.contains("--editors-only") {
+        func capture(_ window: NSWindow?, _ name: String) async {
+            guard let window, let view = window.contentView else { exit(2) }
+            window.setContentSize(window.contentMinSize)
+            await wait(450)
+            guard let bitmap = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
+            view.cacheDisplay(in: view.bounds, to: bitmap)
+            try! bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/editor-\(name).png"))
+            check(window.isVisible && view.bounds.width >= window.contentMinSize.width, name + " minimum window")
+        }
+        Appearance.shared.look = Look(mode: .dark)
+        hooks.recovery.start()
+        hooks.json.open()
+        let page = hooks.json.current
+        let raw = "{\n  \"说明\": \"" + String(repeating: "验证长行换行", count: 15) + "\",\n  \"ok\": true\n}\n"
+        page.replace(raw)
+        await capture(hooks.json.panel, "json")
+        check(page.source == raw && page.tree != nil, "wrapped lines and trailing newline keep raw source")
+        let find = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: .command,
+            timestamp: 0, windowNumber: hooks.json.panel!.windowNumber, context: nil,
+            characters: "f", charactersIgnoringModifiers: "f", isARepeat: false, keyCode: 3)!
+        check(hooks.json.panel!.performKeyEquivalent(with: find), "open JSON search via command F")
+        await wait(200)
+        check((hooks.json.panel?.firstResponder as? NSTextView)?.isFieldEditor == true, "focus search input")
+        page.treeMode = true
+        page.render()
+        page.leaveMap()
+        check(page.treeMode && page.source == raw, "return from map preserves tree and source")
+        hooks.json.panel?.close()
+        hooks.diff.open()
+        await capture(hooks.diff.panel, "diff")
+        hooks.diff.panel?.close()
+        hooks.scratch.create(text: "待核对的部署步骤")
+        hooks.scratch.open()
+        await wait(800)
+        await capture(hooks.scratch.panel, "scratch")
+        check(!hooks.recovery.saving && hooks.recovery.error.isEmpty, "autosave completed")
+        hooks.scratch.sidebar = false
+        await capture(hooks.scratch.panel, "focus")
+        hooks.recovery.finish()
+        Appearance.shared.look = Look()
+        exit(0)
+    }
     if CommandLine.arguments.contains("--recovery-only") {
         do { try await checkRecovery(check) }
         catch { print("FAIL", error); exit(1) }
