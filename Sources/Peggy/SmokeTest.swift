@@ -23,6 +23,10 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
             if name == "MEM idle 60" { print("MEM process peak MB", Double(info.ledger_phys_footprint_peak) / 1e6) }
         }
     }
+    if CommandLine.arguments.contains("--node-only") {
+        await checkNodeEditor(hooks, check)
+        exit(0)
+    }
     if CommandLine.arguments.contains("--hints-only") {
         await checkHints(check)
         exit(0)
@@ -167,7 +171,7 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         await wait(Int(NSEvent.doubleClickInterval*1000)+240)
         check(session.editing?.id == leaf.id, "double click opens editor")
         check(board.changeCount == priorCount, "double click leaves clipboard unchanged")
-        captureJSON("json-node-edit")
+        check(canvas.nodePanel?.isVisible == true && canvas.nodePanel?.parent === panel, "double click presents child editor")
         session.editing = nil
         await wait(300)
         var entry = session.tree.edit(leaf.id)

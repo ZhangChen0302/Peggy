@@ -137,6 +137,10 @@ private struct JSONModePicker: View {
         Picker("视图", selection: Binding<Mode>(
             get: { page.map != nil ? .map : page.treeMode ? .tree : .code },
             set: { mode in
+                if let session = page.map, session.editing != nil {
+                    session.editorPanel?.makeKeyAndOrderFront(nil)
+                    return
+                }
                 if mode == .map { page.render() }
                 else {
                     page.leaveMap()

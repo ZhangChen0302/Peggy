@@ -3,7 +3,8 @@ import PeggyCore
 
 @MainActor final class JSONMapSession: ObservableObject {
     private(set) var tree: JSONTree
-    @Published var editing: JSONTree.Edit?
+    @Published var editing: JSONNodeDraft?
+    weak var editorPanel: JSONNodePanel?
     @Published private(set) var layout: JSONMindMap
     @Published var selected: Int?
     @Published var scale: CGFloat = 1
@@ -250,16 +251,7 @@ import PeggyCore
             message = "请双击子节点编辑字段或值"
             return
         }
-        editing = tree.edit(id)
-    }
-
-    var editAnchor: UnitPoint {
-        guard let id = editing?.id, let r = layout.cards.first(where: { $0.id == id })?.frame,
-              viewport.width > 0, viewport.height > 0 else { return .center }
-        let x = 0.5 + (offset.x + (r.midX - layout.size.width/2)*scale)/viewport.width
-        let y = 0.5 + (offset.y + (r.midY - layout.size.height/2)*scale)/viewport.height
-        return UnitPoint(x: min(0.98,max(0.02,x)), y: min(0.98,max(0.02,y)))
-
+        editing = JSONNodeDraft(tree.edit(id))
     }
 
     func resetLayout() {
@@ -287,6 +279,32 @@ import PeggyCore
 @MainActor final class JSONMapView: NSView {
     let session: JSONMapSession
     let page: JSONPage
+    private(set) var nodePanel: JSONNodePanel?
+
+    func syncEditor() {
+        guard let parent = window, page.map === session, let draft = session.editing else {
+            nodePanel?.detach()
+            nodePanel = nil
+            return
+        }
+        guard nodePanel?.draft !== draft else { return }
+        nodePanel?.detach()
+        let card = session.layout.cards.first { $0.id == draft.id }
+        let rect = card.map { screenRect($0.frame) } ?? bounds
+        let anchor = parent.convertToScreen(convert(rect, to: nil))
+        let panel = JSONNodePanel(parent: parent, page: page, session: session, draft: draft, anchor: anchor)
+        nodePanel = panel
+        session.editorPanel = panel
+        parent.addChildWindow(panel, ordered: .above)
+        panel.makeKeyAndOrderFront(nil)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window == nil { syncEditor() }
+        else { DispatchQueue.main.async { [weak self] in self?.syncEditor() } }
+    }
+
     var board = NSPasteboard.general
     private var pendingCopy: Task<Void, Never>?
     private var dragID: Int?
@@ -423,6 +441,9 @@ private struct MapSurface: NSViewRepresentable {
     func updateNSView(_ view: JSONMapView, context: Context) {
         view.needsDisplay = true
         view.window?.invalidateCursorRects(for: view)
+        if view.nodePanel?.draft !== session.editing {
+            DispatchQueue.main.async { [weak view] in view?.syncEditor() }
+        }
     }
 }
 
@@ -518,21 +539,11 @@ struct JSONMapPanel: View {
         }
         .disabled(session.editing != nil)
         .overlay {
-            if let draft = session.editing {
-                GeometryReader { proxy in
-                    let anchor = session.editAnchor
-                    let x = anchor.x * proxy.size.width
-                    let y = proxy.size.height - 39 - (1-anchor.y)*session.viewport.height
-                    let side = x < proxy.size.width/2 ? x+240 : x-240
-                    Color.black.opacity(0.07).contentShape(Rectangle())
-                        .onTapGesture { session.editing = nil }
-                    JSONNodeEditor(page: page, draft: draft) { session.editing = nil }
-                        .id(draft.id)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14))
-                        .shadow(color: .black.opacity(0.2), radius: 14, y: 5)
-                        .position(x: min(proxy.size.width-175, max(175, side)),
-                                  y: min(proxy.size.height-155, max(155, y)))
-                }
+            if session.editing != nil {
+                Color.black.opacity(0.04).contentShape(Rectangle())
+                    .onTapGesture {
+                        session.editorPanel?.makeKeyAndOrderFront(nil)
+                    }
             }
         }
     }
