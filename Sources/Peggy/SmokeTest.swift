@@ -469,17 +469,39 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         check(highlighted(source, "8080") && highlighted(revised, "8090") && !highlighted(source, "Peggy") &&
               highlighted(source, "legacy") && highlighted(revised, "cache"), "JSON inline highlights respect paths and case")
         check(source.visibleRect.height > 185 && source.string == model.left, "JSON uses the full editable pane")
-        model.left = try! JSONOperation.format.apply(model.left)
-        model.right = try! JSONOperation.format.apply(model.right)
+        model.left = model.left.replacingOccurrences(of: #""server""#, with: #""timeout":1000,"server""#)
+        await wait(250)
+        let originalJSON = model.left, revisedJSON = model.right
+        model.formatJSON()
         reopened.setContentSize(NSSize(width: 920, height: 530))
         await wait(450)
+        func baseline(_ editor: DiffTextView, _ token: String) -> CGFloat {
+            let pos = (editor.string as NSString).range(of: token).location
+            guard pos != NSNotFound, let layout = editor.layoutManager else { return -1 }
+            let glyph = layout.glyphIndexForCharacter(at: pos)
+            return layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + layout.location(forGlyphAt: glyph).y
+        }
+        check(model.aligned && model.right.hasPrefix("{\n") && baseline(source, "8080") == baseline(revised, "8090") &&
+              baseline(source, "price") == baseline(revised, "price"), "format aligns shared fields after a missing line")
+        check(!model.right.contains("timeout") && !model.right.contains("\n\n"), "display gaps never modify JSON")
         guard let preview = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
         view.cacheDisplay(in: view.bounds, to: preview)
         try! preview.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/json-view.png"))
         model.locate(1)
         check(model.current == 1 && highlighted(revised, "8090"), "navigate formatted JSON in place")
-        model.left = try! JSONOperation.compact.apply(model.left)
-        model.right = try! JSONOperation.compact.apply(model.right)
+        source.undoManager?.undo()
+        revised.undoManager?.undo()
+        await wait(300)
+        check(model.left == originalJSON && model.right == revisedJSON, "undo restores each unformatted source")
+        model.left = "{\n  \"note\": \"" + String(repeating: "长字符串", count: 22) + "\",\n  \"end\": 1\n}"
+        model.right = "{\n  \"note\": \"短\",\n  \"end\": 2\n}"
+        await wait(450)
+        let wide = baseline(source, "end")
+        reopened.setContentSize(NSSize(width: 740, height: 340))
+        await wait(500)
+        check(baseline(source, "end") > wide && baseline(source, "end") == baseline(revised, "end"), "wrapped values realign after resize")
+        model.left = originalJSON
+        model.right = revisedJSON
         model.onlyChanges = false
         model.json = false
         await wait(250)

@@ -54,11 +54,23 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
 
     func observeScroll(_ clip: NSClipView) {
         clip.postsBoundsChangedNotifications = true
+        if let scroll = enclosingScrollView {
+            scroll.postsFrameChangedNotifications = true
+            NotificationCenter.default.addObserver(self, selector: #selector(resized), name: NSView.frameDidChangeNotification, object: scroll)
+        }
         NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: clip)
     }
 
+    private var lastWidth: CGFloat = 0
+    @objc private func resized() {
+        if let width = enclosingScrollView?.frame.width, width != lastWidth {
+            lastWidth = width
+            model?.scheduleAlignment()
+        }
+    }
+
     @objc private func scrolled() {
-        guard !syncing, let model, !model.json, let scroll = enclosingScrollView,
+        guard !syncing, let model, !model.json || model.aligned, let scroll = enclosingScrollView,
               let other = original ? model.rightView : model.leftView,
               let peer = other.enclosingScrollView else { return }
         let y = scroll.contentView.bounds.minY
@@ -93,6 +105,68 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
         guard shownRevision != model.revision else { return }
         shownRevision = model.revision
         decorate(model.busy ? nil : model.result)
+        model.scheduleAlignment()
+    }
+
+    func applyFormat(_ text: String) {
+        guard !string.utf8.elementsEqual(text.utf8) else { return }
+        breakUndoCoalescing()
+        insertText(text, replacementRange: NSRange(location: 0, length: string.utf16.count))
+        breakUndoCoalescing()
+        setSelectedRange(NSRange(location: 0, length: 0))
+        scrollToBeginningOfDocument(nil)
+    }
+
+    private func setGaps(_ spacing: [Int: CGFloat]) {
+        guard spacing != gaps, let layout = layoutManager, let container = textContainer else { return }
+        gaps = spacing
+        layout.invalidateLayout(forCharacterRange: NSRange(location: 0, length: textStorage?.length ?? 0),
+                                actualCharacterRange: nil)
+        layout.ensureLayout(for: container)
+        sizeToFit()
+        needsDisplay = true
+    }
+
+    // Measure wrapped lines before adding paragraph spacing. Never insert
+    // alignment whitespace into the source or into the undo history.
+    func align(with peer: DiffTextView, anchors: [(left: Int, right: Int)], revision: Int) -> Bool {
+        guard shownRevision == revision, peer.shownRevision == revision,
+              !hasMarkedText(), !peer.hasMarkedText(),
+              let lhs = layoutManager, let rhs = peer.layoutManager else { return false }
+        syncing = true
+        peer.syncing = true
+        defer { syncing = false; peer.syncing = false }
+        let y = visibleRect.minY
+        setGaps([:])
+        peer.setGaps([:])
+        var l = 0, r = 0, lastL = -1, lastR = -1
+        var a: [Int: CGFloat] = [:], b: [Int: CGFloat] = [:]
+        var delta: CGFloat = 0
+        func baseline(_ layout: NSLayoutManager, _ position: Int) -> CGFloat {
+            let glyph = layout.glyphIndexForCharacter(at: position)
+            return layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + layout.location(forGlyphAt: glyph).y
+        }
+        for (x, z) in anchors {
+            guard z >= lastR, x < (textStorage?.length ?? 0), z < (peer.textStorage?.length ?? 0) else { return false }
+            while l + 1 < starts.count && starts[l + 1] <= x { l += 1 }
+            while r + 1 < peer.starts.count && peer.starts[r + 1] <= z { r += 1 }
+            if starts[l] > lastL && peer.starts[r] > lastR {
+                let ly = baseline(lhs, starts[l])
+                let ry = baseline(rhs, peer.starts[r])
+                let gap = ly - ry + delta
+                if gap > 0 { b[peer.starts[r]] = gap }
+                if gap < 0 { a[starts[l]] = -gap }
+                delta -= gap
+            }
+            lastL = x
+            lastR = z
+        }
+        setGaps(a)
+        peer.setGaps(b)
+        for editor in [self, peer] {
+            editor.enclosingScrollView?.contentView.scroll(to: CGPoint(x: 0, y: y))
+        }
+        return true
     }
 
     override func didChangeText() {
@@ -210,7 +284,9 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
             let pos = layout.characterIndexForGlyph(at: range.location)
             while n < self.starts.count && self.starts[n] < pos { n += 1 }
             guard n < self.starts.count, self.starts[n] == pos else { return }
-            let line = NSRect(x: 0, y: origin.y + fragment.minY, width: self.bounds.width, height: fragment.height)
+            // TextKit includes paragraph spacing in the fragment on some layouts.
+            let padding = min(self.gaps[pos] ?? 0, max(0, fragment.height - 16))
+            let line = NSRect(x: 0, y: origin.y + fragment.minY + padding, width: self.bounds.width, height: fragment.height - padding)
             let changed = self.marks.contains(pos)
             if changed && self.model?.json != true {
                 self.color.withAlphaComponent(0.11).setFill()

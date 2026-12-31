@@ -88,7 +88,7 @@ public struct JSONTree: Sendable {
 
     /// Node starts are in compact UTF-8 order. Walk the source once to
     /// translate them to TextKit UTF-16 offsets, including original whitespace.
-    func sourceSpans(in source: String) throws -> [(field: Int, value: NSRange)] {
+    func sourceSpans(in source: String) throws -> [(field: Int, value: NSRange, close: Int?)] {
         let raw = Array(source.utf8)
         var cursor = source.hasPrefix("\u{feff}") ? 3 : 0
         var offset = cursor == 0 ? 0 : 1
@@ -105,14 +105,89 @@ public struct JSONTree: Sendable {
             }
             throw EditError.stale
         }
-        return try nodes.map { node in
+        var spans: [(field: Int, value: NSRange, close: Int?)] = []
+        func collect(_ id: Int) throws {
             try Task.checkCancellation()
+            let node = nodes[id]
             let field = try advance(to: node.keyStart ?? node.range.lowerBound)
             let start = try advance(to: node.range.lowerBound)
-            // For a container type change, its children carry their own highlights.
-            let length = node.container == nil ? value(node.id).utf16.count : 1
-            return (field, NSRange(location: start, length: length))
+            let length = node.container == nil ? value(id).utf16.count : 1
+            spans.append((field, NSRange(location: start, length: length), nil))
+            for child in node.children { try collect(child) }
+            if node.container != nil { spans[id].close = try advance(to: node.range.upperBound - 1) }
         }
+        try collect(0)
+        return spans
+    }
+
+    /// Use the original object's key order at every matching path. Preserve
+    /// each side's literal spelling, array order and unmatched fields.
+    public static func formatPair(_ left: String, _ right: String) throws -> (String, String) {
+        func parse(_ text: String, original: Bool) throws -> JSONTree? {
+            guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
+            do {
+                let tree = try JSONTree(text)
+                for node in tree.nodes where node.container == "{" {
+                    var keys = Set<String>()
+                    for child in node.children {
+                        if let key = tree.nodes[child].key, !keys.insert(key).inserted {
+                            throw TextDiff.Failure.duplicateKey(original: original)
+                        }
+                    }
+                }
+                return tree
+            } catch let error as TextDiff.Failure { throw error }
+            catch JSONToolError.tooLarge { throw TextDiff.Failure.tooLarge }
+            catch is CancellationError { throw CancellationError() }
+            catch { throw TextDiff.Failure.invalidJSON(original: original) }
+        }
+        let a = try parse(left, original: true)
+        let b = try parse(right, original: false)
+        var reordered = ""
+        func write(_ tree: JSONTree, _ id: Int, matching ref: Int?) throws {
+            try Task.checkCancellation()
+            let node = tree.nodes[id]
+            guard let a, let ref, let kind = node.container, kind == a.nodes[ref].container else {
+                reordered += tree.value(id)
+                return
+            }
+            reordered.append(kind)
+            var first = true
+            func append(_ child: Int, _ match: Int?) throws {
+                if !first { reordered.append(",") }
+                first = false
+                let item = tree.nodes[child]
+                if let key = item.keyStart {
+                    reordered += String(decoding: tree.bytes[key..<item.range.lowerBound], as: UTF8.self)
+                }
+                try write(tree, child, matching: match)
+            }
+            let baseline = a.nodes[ref].children
+            if kind == "{" {
+                var byKey = [String: Int]()
+                for child in node.children {
+                    if let key = tree.nodes[child].key { byKey[key] = child }
+                }
+                for original in baseline {
+                    if let key = a.nodes[original].key, let child = byKey.removeValue(forKey: key) {
+                        try append(child, original)
+                    }
+                }
+                for child in node.children {
+                    if let key = tree.nodes[child].key, byKey[key] != nil { try append(child, nil) }
+                }
+            } else {
+                for (index, child) in node.children.enumerated() {
+                    try append(child, baseline.indices.contains(index) ? baseline[index] : nil)
+                }
+            }
+            reordered.append(kind == "{" ? "}" : "]")
+        }
+        if let b { try write(b, 0, matching: 0) }
+        let lhs = a == nil ? left : try JSONOperation.format.apply(left)
+        let rhs = b == nil ? right : try JSONOperation.format.apply(reordered)
+        guard lhs.utf8.count + rhs.utf8.count <= 2_000_000 else { throw TextDiff.Failure.tooLarge }
+        return (lhs, rhs)
     }
 
     public func visible(collapsed: Set<Int>) -> [Int] {

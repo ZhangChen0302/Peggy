@@ -111,3 +111,19 @@ extension TextDiffTests {
         XCTAssertEqual(try TextDiff("  10 ", "2", json: true).jsonChanges.first?.left, NSRange(location: 2, length: 2))
     }
 }
+
+extension TextDiffTests {
+    func testFormatPairPreservesTokensAndOrdersNestedFields() throws {
+        let a = #"{"rows":[{"b":1,"a":0}],"z":true}"#
+        let b = #"{"new":1,"z":false,"rows":[{"a":1.0000000000000001,"\u0062":"a\/b"},2,1]}"#
+        let pair = try JSONTree.formatPair(a, b)
+        XCTAssertEqual(try JSONOperation.compact.apply(pair.0), a)
+        XCTAssertEqual(try JSONOperation.compact.apply(pair.1),
+                       #"{"rows":[{"\u0062":"a\/b","a":1.0000000000000001},2,1],"z":false,"new":1}"#)
+        XCTAssertTrue(try TextDiff(pair.1, b, json: true).groups.isEmpty)
+        XCTAssertEqual(try JSONTree.formatPair(pair.0, pair.1).1, pair.1)
+        XCTAssertEqual(try JSONTree.formatPair("", b).1, try JSONOperation.format.apply(b))
+        XCTAssertThrowsError(try JSONTree.formatPair(a, "{"))
+        XCTAssertThrowsError(try JSONTree.formatPair(#"{"x":1,"x":2}"#, b))
+    }
+}

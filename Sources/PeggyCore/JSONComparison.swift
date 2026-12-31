@@ -4,12 +4,14 @@ import Foundation
 struct JSONComparison {
     private struct Located {
         let raw: Any
+        let close: Int?
         let field: Int
         let value: NSRange
         func highlight(addedOrRemoved: Bool) -> NSRange {
             addedOrRemoved ? NSRange(location: field, length: NSMaxRange(value) - field) : value
         }
     }
+    var anchors: [(left: Int, right: Int)] = []
     var changes: [TextDiff.JSONChange] = []
     var left: [String] = [], right: [String] = []
     var pairs: [(left: Int?, right: Int?, changed: Bool)] = []
@@ -27,7 +29,7 @@ struct JSONComparison {
 
             let spans = try tree.sourceSpans(in: text)
             func decode(_ id: Int) throws -> Located {
-                Located(raw: try rawValue(id), field: spans[id].field, value: spans[id].value)
+                Located(raw: try rawValue(id), close: spans[id].close, field: spans[id].field, value: spans[id].value)
             }
             func rawValue(_ id: Int) throws -> Any {
                 let node = tree.nodes[id]
@@ -66,6 +68,10 @@ struct JSONComparison {
     }
 
     private mutating func visit(_ lhs: Located?, _ rhs: Located?, path: String) throws {
+        if let lhs, let rhs {
+            anchors.append((lhs.field, rhs.field))
+            if let l = lhs.close, let r = rhs.close { anchors.append((l, r)) }
+        }
         let a = lhs?.raw, b = rhs?.raw
         try Task.checkCancellation()
         guard path.utf8.count <= 8192, pairs.count < 10000 else { throw TextDiff.Failure.tooLarge }

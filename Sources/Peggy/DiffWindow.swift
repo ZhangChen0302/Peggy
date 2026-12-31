@@ -13,7 +13,48 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
     weak var leftView: DiffTextView?
     weak var rightView: DiffTextView?
     private(set) var revision = 0
+    private var formatting: Task<Void, Never>?
+    private var alignment: Task<Void, Never>?
+    var aligned = false
+
+    func scheduleAlignment() {
+        guard json, !busy, result != nil else { return }
+        alignment?.cancel()
+        alignment = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(25)) } catch { return }
+            guard let self, json, !busy, let leftView, let rightView, let result else { return }
+            aligned = leftView.align(with: rightView, anchors: result.jsonAnchors, revision: revision)
+        }
+    }
+
+    func formatJSON() {
+        guard json, let leftView, let rightView, !leftView.hasMarkedText(), !rightView.hasMarkedText() else { return }
+        formatting?.cancel()
+        let a = left, b = right
+        formatting = Task { [weak self] in
+            let work = Task.detached(priority: .userInitiated) { try JSONTree.formatPair(a, b) }
+            let output = await withTaskCancellationHandler { await work.result } onCancel: { work.cancel() }
+            guard let self, !Task.isCancelled, json, !leftView.hasMarkedText(), !rightView.hasMarkedText(),
+                  leftView.string.utf8.elementsEqual(a.utf8), rightView.string.utf8.elementsEqual(b.utf8) else { return }
+            formatting = nil
+            switch output {
+            case .success(let pair):
+                leftView.applyFormat(pair.0)
+                rightView.applyFormat(pair.1)
+                notify("已格式化")
+            case .failure(TextDiff.Failure.duplicateKey(let original)):
+                notify((original ? "原文" : "新版") + "含有重复字段名，未格式化")
+            case .failure(TextDiff.Failure.invalidJSON(let original)):
+                notify((original ? "原文" : "新版") + "不是有效的 JSON，未格式化")
+            case .failure: notify("内容过大，未格式化")
+            }
+        }
+    }
+
     private func refresh() {
+        formatting?.cancel()
+        alignment?.cancel()
+        aligned = false
         guard panel != nil else { return }
         scheduleComparison()
     }
@@ -119,6 +160,8 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
 
     func windowWillClose(_ notification: Notification) {
         pending = nil
+        formatting?.cancel()
+        alignment?.cancel()
         resetComparison()
         panel?.contentView = nil
         panel = nil
@@ -143,6 +186,10 @@ private struct DiffView: View {
                 Toggle("忽略大小写", isOn: $model.ignoreCase)
                     .actionHint(model.json ? "仅忽略字符串值的大小写，键名保持精确匹配" : "忽略文本大小写")
                 if model.json {
+                    Button { model.formatJSON() } label: {
+                        Label("格式化", systemImage: "text.alignleft")
+                    }.actionHint("格式化两侧，按原文字段顺序对齐，保留数组顺序")
+                        .disabled(model.left.isEmpty && model.right.isEmpty)
                     Button { showPaths.toggle() } label: {
                         Label("差异列表", systemImage: "list.bullet")
                     }
