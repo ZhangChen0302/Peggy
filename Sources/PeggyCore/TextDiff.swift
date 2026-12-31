@@ -1,6 +1,12 @@
 import Foundation
 
 public struct TextDiff: Sendable {
+    public struct JSONChange: Sendable {
+        public let path: String
+        public let left, right: NSRange?
+    }
+    public private(set) var jsonChanges: [JSONChange] = []
+
     public struct Row: Identifiable, Sendable {
         public let id: Int
         public let left, right: Int?
@@ -20,6 +26,7 @@ public struct TextDiff: Sendable {
         var budget = 2_000_000
         if json {
             let comparison = try JSONComparison(lhs, rhs, ignoreCase: ignoreCase)
+            jsonChanges = comparison.changes
             original = comparison.left
             revised = comparison.right
             for pair in comparison.pairs {

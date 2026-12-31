@@ -86,6 +86,35 @@ public struct JSONTree: Sendable {
 
     public func value(_ id: Int) -> String { String(decoding: bytes[nodes[id].range], as: UTF8.self) }
 
+    /// Node starts are in compact UTF-8 order. Walk the source once to
+    /// translate them to TextKit UTF-16 offsets, including original whitespace.
+    func sourceSpans(in source: String) throws -> [(field: Int, value: NSRange)] {
+        let raw = Array(source.utf8)
+        var cursor = source.hasPrefix("\u{feff}") ? 3 : 0
+        var offset = cursor == 0 ? 0 : 1
+        var compact = 0
+        func advance(to target: Int) throws -> Int {
+            while cursor < raw.count {
+                let byte = raw[cursor]
+                if byte == bytes[compact] {
+                    if compact == target { return offset }
+                    compact += 1
+                } else if ![9, 10, 13, 32].contains(byte) { throw EditError.stale }
+                if byte < 128 || byte >= 192 { offset += byte >= 240 ? 2 : 1 }
+                cursor += 1
+            }
+            throw EditError.stale
+        }
+        return try nodes.map { node in
+            try Task.checkCancellation()
+            let field = try advance(to: node.keyStart ?? node.range.lowerBound)
+            let start = try advance(to: node.range.lowerBound)
+            // For a container type change, its children carry their own highlights.
+            let length = node.container == nil ? value(node.id).utf16.count : 1
+            return (field, NSRange(location: start, length: length))
+        }
+    }
+
     public func visible(collapsed: Set<Int>) -> [Int] {
         var result: [Int] = [], i = 0
         while i < nodes.count {

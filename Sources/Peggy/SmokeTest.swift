@@ -461,9 +461,25 @@ func smokeTest(_ drawers: [Drawer], hooks: Hooks, settings: BoardSettings) async
         await wait(400)
         check(view.bounds.width >= 740 && view.bounds.height >= 340, "diff controls fit at minimum size")
         check(model.result?.differences.count == 4 && model.result?.modified == 2, "toggle case and changed rows")
+        guard let source = model.leftView, let revised = model.rightView else { exit(2) }
+        func highlighted(_ editor: DiffTextView, _ token: String) -> Bool {
+            let pos = (editor.string as NSString).range(of: token).location
+            return pos != NSNotFound && editor.layoutManager?.temporaryAttribute(.backgroundColor, atCharacterIndex: pos, effectiveRange: nil) != nil
+        }
+        check(highlighted(source, "8080") && highlighted(revised, "8090") && !highlighted(source, "Peggy") &&
+              highlighted(source, "legacy") && highlighted(revised, "cache"), "JSON inline highlights respect paths and case")
+        check(source.visibleRect.height > 185 && source.string == model.left, "JSON uses the full editable pane")
+        model.left = try! JSONOperation.format.apply(model.left)
+        model.right = try! JSONOperation.format.apply(model.right)
+        reopened.setContentSize(NSSize(width: 920, height: 530))
+        await wait(450)
         guard let preview = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { exit(3) }
         view.cacheDisplay(in: view.bounds, to: preview)
         try! preview.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: ".build/json-view.png"))
+        model.locate(1)
+        check(model.current == 1 && highlighted(revised, "8090"), "navigate formatted JSON in place")
+        model.left = try! JSONOperation.compact.apply(model.left)
+        model.right = try! JSONOperation.compact.apply(model.right)
         model.onlyChanges = false
         model.json = false
         await wait(250)

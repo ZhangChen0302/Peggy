@@ -87,3 +87,27 @@ extension TextDiffTests {
         XCTAssertEqual(try JSONOperation.compact.apply("\u{feff}[\"\u{feff}\"]"), "[\"\u{feff}\"]")
     }
 }
+
+extension TextDiffTests {
+    func testJSONSourceHighlights() throws {
+        let left = "\u{feff} {\r\n" + #" "😀": "中 文", "data": [1, 1, "a\nb"], "old" : null }"#
+        let right = #"{"data":[1,2,"a\nb"],"😀":"新","add":true}"#
+        let diff = try TextDiff(left, right, json: true)
+        XCTAssertEqual(diff.groups.count, diff.jsonChanges.count)
+        XCTAssertEqual(diff.jsonChanges.compactMap { $0.left.map((left as NSString).substring(with:)) }.sorted(),
+                       ["1", #""中 文""#, #""old" : null"#].sorted())
+        XCTAssertEqual(diff.jsonChanges.compactMap { $0.right.map((right as NSString).substring(with:)) }.sorted(),
+                       ["2", #""新""#, #""add":true"#].sorted())
+        let entry = try XCTUnwrap(diff.jsonChanges.first { $0.path == "$.data[1]" })
+        XCTAssertEqual(entry.left?.location, (left as NSString).range(of: "1, \"").location)
+    }
+
+    func testEscapedJSONKeysAndRoot() throws {
+        let source = #"{"\u4e2d.a": [true, {"a":0}]}"#
+        let diff = try TextDiff(source, #"{"中.a":[true,{"a":3}]}"#, json: true)
+        XCTAssertEqual(diff.jsonChanges.count, 1)
+        let range = try XCTUnwrap(diff.jsonChanges.first?.left)
+        XCTAssertEqual((source as NSString).substring(with: range), "0")
+        XCTAssertEqual(try TextDiff("  10 ", "2", json: true).jsonChanges.first?.left, NSRange(location: 2, length: 2))
+    }
+}

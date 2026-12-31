@@ -110,6 +110,13 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
         }
     }
 
+    func locate(_ index: Int) {
+        guard !busy, result?.groups.indices.contains(index) == true else { return }
+        current = index
+        leftView?.jump(index)
+        rightView?.jump(index)
+    }
+
     func windowWillClose(_ notification: Notification) {
         pending = nil
         resetComparison()
@@ -121,6 +128,7 @@ final class DiffWindow: NSObject, ObservableObject, NSWindowDelegate {
 private struct DiffView: View {
     @ObservedObject var model: DiffWindow
     @State private var clear = false
+    @State private var showPaths = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -134,7 +142,38 @@ private struct DiffView: View {
                 }
                 Toggle("忽略大小写", isOn: $model.ignoreCase)
                     .actionHint(model.json ? "仅忽略字符串值的大小写，键名保持精确匹配" : "忽略文本大小写")
-                Toggle("仅显示差异", isOn: $model.onlyChanges)
+                if model.json {
+                    Button { showPaths.toggle() } label: {
+                        Label("差异列表", systemImage: "list.bullet")
+                    }
+                    .disabled(model.busy || model.result?.jsonChanges.isEmpty != false)
+                    .popover(isPresented: $showPaths) {
+                        if let changes = model.result?.jsonChanges {
+                            ScrollView {
+                                LazyVStack(alignment: .leading, spacing: 4) {
+                                    ForEach(changes.indices, id: \.self) { index in
+                                        let change = changes[index]
+                                        Button {
+                                            showPaths = false
+                                            model.locate(index)
+                                        } label: {
+                                            HStack {
+                                                if change.left == nil { Text("新增").foregroundStyle(.green) }
+                                                else if change.right == nil { Text("删除").foregroundStyle(.red) }
+                                                else { Text("修改").foregroundStyle(Color.peggyAccent) }
+                                                Text(change.path).font(.system(.body, design: .monospaced))
+                                                    .lineLimit(2).truncationMode(.middle)
+                                                Spacer()
+                                            }.padding(6).contentShape(Rectangle())
+                                        }.buttonStyle(.plain)
+                                    }
+                                }.padding(8)
+                            }.frame(width: 350, height: min(300, CGFloat(changes.count) * 36 + 24))
+                        }
+                    }
+                } else {
+                    Toggle("仅显示差异", isOn: $model.onlyChanges)
+                }
                 Spacer(minLength: 0)
                 Button {
                     let old = model.left
@@ -157,9 +196,9 @@ private struct DiffView: View {
                     Divider()
                     editor(false)
                 }.frame(minHeight: 92)
-                if model.json || model.onlyChanges {
+                if !model.json && model.onlyChanges {
                     if let diff = model.result {
-                        DiffRows(diff: diff, current: $model.current, notice: model.message, filtered: model.onlyChanges, json: model.json)
+                        DiffRows(diff: diff, current: $model.current, notice: model.message)
                             .frame(minHeight: 86)
                     } else {
                         Text(model.busy ? "正在对比…" : model.message.isEmpty ? "在两侧输入内容后自动对比" : model.message)
@@ -167,7 +206,7 @@ private struct DiffView: View {
                     }
                 }
             }
-            if !model.json && !model.onlyChanges {
+            if model.json || !model.onlyChanges {
                 Divider()
                 DiffFooter(model: model)
             }
@@ -224,9 +263,7 @@ private struct DiffFooter: View {
     @ObservedObject var model: DiffWindow
     private func jump(_ offset: Int) {
         guard let diff = model.result, !diff.groups.isEmpty else { return }
-        model.current = (model.current + offset + diff.groups.count) % diff.groups.count
-        model.leftView?.jump(model.current)
-        model.rightView?.jump(model.current)
+        model.locate((model.current + offset + diff.groups.count) % diff.groups.count)
     }
     var body: some View {
         HStack(spacing: 12) {
@@ -235,6 +272,12 @@ private struct DiffFooter: View {
                 if diff.groups.isEmpty { Label("内容一致", systemImage: "checkmark.circle") }
                 else {
                     DiffCounts(diff: diff)
+                    if diff.jsonChanges.indices.contains(model.current) {
+                        let path = diff.jsonChanges[model.current].path
+                        Button(path) { model.locate(model.current) }
+                            .font(.system(.caption, design: .monospaced)).lineLimit(1).truncationMode(.middle)
+                            .actionHint("定位 " + path)
+                    }
                     Spacer()
                     Text("第 \(model.current+1) / \(diff.groups.count) 处").monospacedDigit()
                     Button { jump(-1) } label: { Image(systemName: "chevron.up").frame(width: 26, height: 26) }
@@ -251,18 +294,17 @@ private struct DiffRows: View {
     let diff: TextDiff
     @Binding var current: Int
     let notice: String
-    let filtered, json: Bool
 
     var body: some View {
         ScrollViewReader { proxy in
             VStack(spacing: 0) {
                 ScrollView {
                     LazyVStack(spacing: 0) {
-                        if filtered && diff.groups.isEmpty {
+                        if diff.groups.isEmpty {
                             Label("没有符合条件的差异", systemImage: "checkmark.circle")
                                 .foregroundStyle(.secondary).padding(.top, 64)
                         }
-                        ForEach(filtered ? diff.differences : diff.rows) { row in
+                        ForEach(diff.differences) { row in
                             HStack(alignment: .top, spacing: 0) {
                                 cell(row, true)
                                 cell(row, false)
@@ -295,24 +337,21 @@ private struct DiffRows: View {
                             .keyboardShortcut("g").actionHint("下一处差异 ⌘G")
                     }
                 }.buttonStyle(PeggyButtonStyle()).editorFooter()
-            }.onAppear { if !filtered && (diff.groups.first ?? 0) > 4 { jump(0, proxy) } }
-                .onChange(of: filtered) { jump(0, proxy) }
+            }
         }
     }
 
     private func jump(_ offset: Int, _ proxy: ScrollViewProxy) {
         guard !diff.groups.isEmpty else { return }
         current = (current + offset + diff.groups.count) % diff.groups.count
-        proxy.scrollTo(filtered ? diff.groups[current] : max(0, diff.groups[current] - 2), anchor: .top)
+        proxy.scrollTo(diff.groups[current], anchor: .top)
     }
 
     private func cell(_ row: TextDiff.Row, _ original: Bool) -> some View {
         let index = original ? row.left : row.right
         return HStack(alignment: .top, spacing: 6) {
-            if !json {
-                Text(index.map { String($0+1) } ?? "").foregroundStyle(.secondary)
+            Text(index.map { String($0+1) } ?? "").foregroundStyle(.secondary)
                     .font(.system(size: 11, design: .monospaced)).frame(width: 42, alignment: .trailing)
-            } else { Color.clear.frame(width: 6, height: 1) }
             Text(row.changed && index != nil ? (original ? "−" : "+") : " ")
                 .foregroundStyle(original ? Color.red : Color.green)
             if let index {

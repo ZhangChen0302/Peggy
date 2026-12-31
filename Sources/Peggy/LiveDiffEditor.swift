@@ -71,6 +71,17 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
 
     func update(_ model: DiffWindow) {
         guard !hasMarkedText() else { return }
+        if isHorizontallyResizable == model.json, let scroll = enclosingScrollView {
+            isHorizontallyResizable = !model.json
+            scroll.hasHorizontalScroller = !model.json
+            autoresizingMask = model.json ? [.width] : []
+            textContainer?.widthTracksTextView = model.json
+            if model.json {
+                setFrameSize(NSSize(width: scroll.contentSize.width, height: frame.height))
+            } else {
+                textContainer?.containerSize = maxSize
+            }
+        }
         let input = original ? model.left : model.right
         if !string.utf8.elementsEqual(input.utf8) {
             string = input
@@ -81,7 +92,7 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
         }
         guard shownRevision != model.revision else { return }
         shownRevision = model.revision
-        decorate(model.json || model.busy ? nil : model.result)
+        decorate(model.busy ? nil : model.result)
     }
 
     override func didChangeText() {
@@ -105,7 +116,19 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
             guard next > last else { break }
             starts.append(next)
         }
-        if let diff {
+        if let diff, model?.json == true {
+            for change in diff.jsonChanges {
+                guard let range = original ? change.left : change.right, NSMaxRange(range) <= ns.length else { continue }
+                layout.addTemporaryAttribute(.backgroundColor, value: color.withAlphaComponent(0.30),
+                                             forCharacterRange: range)
+                var low = 0, high = starts.count
+                while low < high {
+                    let mid = (low + high) / 2
+                    if starts[mid] <= range.location { low = mid + 1 } else { high = mid }
+                }
+                if low > 0 { marks.insert(starts[low - 1]) }
+            }
+        } else if let diff {
             let lines = original ? diff.original : diff.revised
             var missing = 0
             var nextLine = 0
@@ -157,6 +180,14 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
     }
 
     func jump(_ group: Int) {
+        if let model, model.json {
+            guard !model.busy, let changes = model.result?.jsonChanges, changes.indices.contains(group),
+                  let range = original ? changes[group].left : changes[group].right,
+                  NSMaxRange(range) <= (textStorage?.length ?? 0) else { return }
+            scrollRangeToVisible(NSRange(location: range.location, length: 1))
+            showFindIndicator(for: range)
+            return
+        }
         guard targets.indices.contains(group), let layout = layoutManager, let scroll = enclosingScrollView else { return }
         let index = min(targets[group], starts.count - 1)
         let position = starts[index]
@@ -181,7 +212,7 @@ final class DiffTextView: NSTextView, @preconcurrency NSLayoutManagerDelegate {
             guard n < self.starts.count, self.starts[n] == pos else { return }
             let line = NSRect(x: 0, y: origin.y + fragment.minY, width: self.bounds.width, height: fragment.height)
             let changed = self.marks.contains(pos)
-            if changed {
+            if changed && self.model?.json != true {
                 self.color.withAlphaComponent(0.11).setFill()
                 line.fill()
             }

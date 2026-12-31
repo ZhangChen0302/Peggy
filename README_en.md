@@ -120,13 +120,13 @@ PNG exports include expanded nodes outside the viewport and only the current pag
 
 ### Compare two texts (development build)
 
-Type or paste on either side to see changes inline. Both panes stay editable with independent undo and synchronized vertical scrolling. JSON and changes-only modes add a live summary below the editors. Alternatively, send two entries from clipboard history or the scratchpad’s text tools to compare automatically. Use ⌘G and ⇧⌘G to move between changes. Text survives window closure and is cleared on normal quit by default.
+Type or paste on either side to see changes inline. Both panes stay editable with independent undo and synchronized vertical scrolling. In text mode, Changes Only adds a live summary below the editors. Alternatively, send two entries from clipboard history or the scratchpad’s text tools to compare automatically. Use ⌘G and ⇧⌘G to move between changes. Text survives window closure and is cleared on normal quit by default.
 
-Choose **JSON** to compare values by path. Object key order and formatting are ignored. Arrays use indices. Numbers are compared as exact decimals. Duplicate object keys prompt you to switch to text mode. **Ignore case** applies to string values only in JSON mode. **Changes only** keeps navigation and original text line numbers. Copy always uses the original input.
+Choose **JSON** to highlight changed values and added or removed fields directly in both editors. Long lines wrap automatically. Open the change list to jump to a path. Object key order and formatting are ignored. Arrays use indices. Numbers are compared as exact decimals. Duplicate object keys prompt you to switch to text mode. **Ignore case** applies to string values only in JSON mode. **Changes only** keeps navigation and original text line numbers. Copy always uses the original input.
 
 <p align="center"><img src="assets/text-diff.png" width="850" alt="Compare two configuration files with inline changes" /></p>
 
-<p align="center"><img src="assets/json-diff.png" width="740" alt="Changed JSON paths only" /></p>
+<p align="center"><img src="assets/json-diff.png" width="740" alt="Inline JSON field changes" /></p>
 
 ## 📦 Installation
 
