@@ -9,6 +9,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangChen0302/Peggy" alt="License: GPL-3.0" /></a>
     <a href="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml"><img src="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   </p>
+  <p><a href="https://github.com/ZhangChen0302/Peggy/releases"><strong>下载 Mac 预览版 · macOS 14+ · 支持 Apple Silicon 和 Intel</strong></a></p>
   <p>
     <strong>简体中文</strong> · <a href="README_en.md">English</a>
   </p>
@@ -98,13 +99,13 @@
 | 剪贴板历史右键文字 | 送到翻译、JSON 工具、文本对比、新建草稿、生成二维码 |
 | 拖放图片 / 文字到洞洞板 | 拖到画板追加图片、拖到取字/二维码即时识别、拖到草稿纸新建页、拖到翻译预填 |
 
-### 编辑内容恢复（开发版）
+### 编辑内容恢复
 
 在「设置 → 数据管理 → 编辑内容恢复」管理草稿纸、JSON 标签和文本对比。默认编辑后约 0.6 秒开始保存本机副本。异常退出后，下次启动会询问是否恢复，提示中不显示正文。最近尚未写入的修改可能丢失。恢复包含草稿名称、页序、当前页、JSON 原文和对比选项，不含撤销记录或脑图布局。
 
 正常退出默认删除副本，也可开启下次自动恢复。恢复文件以明文存放在 `~/Library/Application Support/Peggy/Recovery/session.json`，限制为当前用户读写，不随配置导出。处理敏感内容前可关闭恢复，删除副本并停止写入，窗口中的编辑内容仍然保留。
 
-### JSON 工具（开发版）
+### JSON 工具
 
 单栏直接编辑。点「＋」或按 ⌘T 新建标签。当前页有内容时，从剪贴板历史、拖放或草稿纸送入的文本会另开一页。代码视图带行号和当前行高亮。点击行号或旁边的箭头，可折叠和展开多行对象或数组。嵌套折叠会保留，复制全文包含隐藏内容。修改原文后自动展开。单行 JSON 可先点「格式化」。工具栏可直接格式化或压缩，转义、反转义与缩进选项在「更多」里。⌘Z 可撤销编辑。
 
@@ -137,7 +138,7 @@
 <p align="center"><img src="assets/json-paged.png" width="850" alt="JSON array pagination" /></p>
 <p align="center"><img src="assets/json-card.png" width="460" alt="JSON mind map" /></p>
 
-### 文本对比（开发版）
+### 文本对比
 
 在左右两侧直接输入或粘贴，差异会自动标在原文和新版上。两侧始终可以编辑、撤销，垂直滚动同步。也可以在剪贴板历史中右键两条文本，依次选「送到文本对比」，或从草稿纸「文本工具」发送选区或全文。按 ⌘G 和 ⇧⌘G 在改动间跳转。关闭窗口保留文本，默认正常退出后清空。
 
@@ -157,15 +158,15 @@
 
 前往 [Releases](https://github.com/ZhangChen0302/Peggy/releases) 页面下载最新版本的 `Peggy-x.x.x-universal.dmg`（兼容 Apple Silicon 与 Intel 芯片，要求 **macOS 14.0+**），双击挂载后将 **Peggy.app** 拖入 **Applications** 即可。
 
-建议先将 DMG 和同名的 .sha256 文件下载到同一目录，在该目录校验后再安装。以 beta.2 为例。
+建议先将 DMG 和同名的 .sha256 文件下载到同一目录，在该目录校验后再安装。以 beta.3 为例。
 
 ```bash
-shasum -a 256 -c Peggy-0.1.0-beta.2-universal.dmg.sha256
+shasum -a 256 -c Peggy-0.1.0-beta.3-universal.dmg.sha256
 ```
 
 当前安装包使用临时签名，尚未经过 Apple 公证。校验失败或系统提示文件损坏时请停止安装。若提示无法验证开发者，请参考 [Apple 的说明](https://support.apple.com/zh-cn/102445)。
 
-**从旧版升级**　先退出 Peggy，再替换 beta.1。早期本地开发版与公开版的应用标识不同，切换前可在「设置 → 数据管理」导出配置，切换后再导入布局和快捷键。密钥和隐私偏好不会随配置迁移。请勿同时运行两个版本。
+**从旧版升级**　先退出 Peggy，再替换旧版。早期本地开发版与公开版的应用标识不同，切换前可在「设置 → 数据管理」导出配置，切换后再导入布局和快捷键。密钥和隐私偏好不会随配置迁移。请勿同时运行两个版本。
 
 ### 方式二：从源码构建
 
@@ -220,7 +221,7 @@ Peggy 默认常驻菜单栏（六点图标），按需申请系统权限，拒�
 - **零账号登录、零遥测上报**，无任何内置数据统计。
 - **剪贴板历史**默认关闭，需要手动开启记录；支持设置排除应用与自动清理期限，仅保存在本机。
 - **OCR 取字与二维码识别**均使用 macOS 系统原生 Vision 框架在本机离线完成。
-- **联网场景透明**：在线翻译由你触发，不保存翻译历史。开发版「设置 → 关于」可在浏览器中打开 GitHub 表单，默认预填 Peggy 版本、macOS 版本和芯片类型，可在打开前关闭预填。提交前请检查表单。
+- **联网场景透明**：在线翻译由你触发，不保存翻译历史。「设置 → 关于」可在浏览器中打开 GitHub 表单，默认预填 Peggy 版本、macOS 版本和芯片类型，可在打开前关闭预填。提交前请检查表单。
 
 ## 🤝 社区与反馈
 

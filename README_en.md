@@ -9,6 +9,7 @@
     <a href="LICENSE"><img src="https://img.shields.io/github/license/ZhangChen0302/Peggy" alt="License: GPL-3.0" /></a>
     <a href="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml"><img src="https://github.com/ZhangChen0302/Peggy/actions/workflows/ci.yml/badge.svg" alt="CI" /></a>
   </p>
+  <p><a href="https://github.com/ZhangChen0302/Peggy/releases"><strong>Download for macOS 14+ · Apple Silicon and Intel</strong></a></p>
   <p>
     <a href="README.md">简体中文</a> · <strong>English</strong>
   </p>
@@ -86,13 +87,13 @@ Enable clipboard history, press ⌃⌥V and type SELECT. Press Space to preview 
 | **QR Code** | `⌃⌥Q` | Generate PNG QR codes and scan single or multiple codes via capture, paste, or drop |
 | **Keep Awake** | `⌃⌥K` | Prevent sleep on a timer with optional keep-display-awake mode |
 
-### Editing session recovery (development build)
+### Editing session recovery
 
 Settings → Data Management controls recovery for Scratchpad, JSON tabs and Text Diff. By default, Peggy starts saving a local snapshot about 0.6 seconds after an edit and asks before restoring after an unexpected quit. Pending edits may be lost. Recovery includes draft names, page order, selected tabs, raw text and comparison options. Undo history and mind map layouts are excluded.
 
 A normal quit removes the snapshot unless you enable automatic restoration. The plaintext file at `~/Library/Application Support/Peggy/Recovery/session.json` has owner-only permissions and is excluded from configuration exports. Turn recovery off before editing sensitive data to delete the snapshot and stop further writes without clearing open editors.
 
-### JSON tools (development build)
+### JSON tools
 
 Edit in one pane. Use ⌘T for a new tab. Text from clipboard history, drops or Scratchpad opens a new tab if the current one has content. Code view shows line numbers and highlights the active line. Click a line number or its chevron to fold or expand a multiline object or array. Nested folds are preserved. Copy All includes hidden content. Editing the source expands all folds. Format single-line JSON first. Format or minify from the toolbar. The More menu contains escaping, unescaping and indentation settings. Use ⌘Z to undo.
 
@@ -118,7 +119,7 @@ PNG exports include expanded nodes outside the viewport and only the current pag
 <p align="center"><img src="assets/json-paged.png" width="850" alt="JSON array pagination" /></p>
 <p align="center"><img src="assets/json-card.png" width="460" alt="JSON mind map" /></p>
 
-### Compare two texts (development build)
+### Compare two texts
 
 Type or paste on either side to see changes inline. Both panes stay editable with independent undo and synchronized vertical scrolling. In text mode, Changes Only adds a live summary below the editors. Alternatively, send two entries from clipboard history or the scratchpad’s text tools to compare automatically. Use ⌘G and ⇧⌘G to move between changes. Text survives window closure and is cleared on normal quit by default.
 
@@ -136,15 +137,15 @@ Choose **JSON** to highlight changed values and added or removed fields directly
 
 Download the latest `Peggy-x.x.x-universal.dmg` (Apple Silicon & Intel, requires **macOS 14.0+**) from [Releases](https://github.com/ZhangChen0302/Peggy/releases), open the DMG, and drag **Peggy.app** into **Applications**.
 
-Download the matching .sha256 file alongside the DMG. In the download directory, verify both files before installing (example for beta.2).
+Download the matching .sha256 file alongside the DMG. In the download directory, verify both files before installing (example for beta.3).
 
 ```bash
-shasum -a 256 -c Peggy-0.1.0-beta.2-universal.dmg.sha256
+shasum -a 256 -c Peggy-0.1.0-beta.3-universal.dmg.sha256
 ```
 
 The build is ad-hoc signed and has not been notarized by Apple. Stop if verification fails or macOS reports damage. For an unidentified developer warning, see [Apple’s guidance](https://support.apple.com/en-us/102445).
 
-**Upgrading** — Quit Peggy before replacing beta.1. Older local development builds use a separate identifier. To switch to the public build, export your configuration under Settings → Data Management first. Import it after switching to restore layout and shortcuts. Credentials and privacy preferences are excluded. Run only one copy at a time.
+**Upgrading** — Quit Peggy before replacing the previous version. Older local development builds use a separate identifier. To switch to the public build, export your configuration under Settings → Data Management first. Import it after switching to restore layout and shortcuts. Credentials and privacy preferences are excluded. Run only one copy at a time.
 
 ### Build from Source
 
@@ -170,7 +171,7 @@ PEGGY_UNIVERSAL=1 ./scripts/package-dmg.sh
 - **Zero accounts & zero telemetry.**
 - **Clipboard recording is opt-in** with configurable excluded apps and retention limits, stored locally only.
 - **OCR and QR recognition** run 100% offline on-device.
-- **Network requests** for translation are user-initiated. No translation history is saved. Development builds can open GitHub forms from Settings → About. Disable prefilling before opening to omit the app version, macOS version and chip type. Review before submitting.
+- **Network requests** for translation are user-initiated. No translation history is saved. You can open GitHub forms from Settings → About. Disable prefilling before opening to omit the app version, macOS version and chip type. Review before submitting.
 
 ## 🤝 Community
 
